@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.crashbit.pvpccheap4.R
 import com.crashbit.pvpccheap4.data.model.DeviceHistory
+import com.crashbit.pvpccheap4.data.model.HistoryEvent
 import com.crashbit.pvpccheap4.data.model.HistoryHour
 import com.crashbit.pvpccheap4.data.repository.DeviceRepository
 import com.crashbit.pvpccheap4.data.repository.Result
@@ -252,13 +253,15 @@ private fun HistoryContent(history: DeviceHistory, date: LocalDate) {
 
     if (history.events.isNotEmpty()) {
         ChartCard(stringResource(R.string.history_events_title)) {
-            history.events.forEach { e ->
+            groupEvents(history.events).forEach { (e, last) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                    val from = e.at.substring(11, 16)
                     Text(
-                        e.at.substring(11, 16),
+                        // A run lasts until the end of the hour of its last command
+                        if (last == null) from else "$from–%02d:00".format(LocalDateTime.parse(last.at).hour + 1),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
-                        modifier = Modifier.width(56.dp)
+                        modifier = Modifier.width(104.dp)
                     )
                     Column(Modifier.weight(1f)) {
                         Text(
@@ -355,6 +358,22 @@ private fun ChartCard(title: String, content: @Composable () -> Unit) {
             content()
         }
     }
+}
+
+/**
+ * The engine repeats its command every hour, so runs of the same result
+ * are shown once: (first event, last one of the run or null when alone)
+ */
+private fun groupEvents(events: List<HistoryEvent>): List<Pair<HistoryEvent, HistoryEvent?>> {
+    val runs = mutableListOf<MutableList<HistoryEvent>>()
+    for (e in events) {
+        val run = runs.lastOrNull()?.takeIf { r ->
+            val first = r.first()
+            first.action == e.action && first.ruleName == e.ruleName && first.success == e.success && e.success
+        }
+        if (run != null) run += e else runs += mutableListOf(e)
+    }
+    return runs.map { it.first() to it.drop(1).lastOrNull() }
 }
 
 private fun capitalized(text: String) = text.replaceFirstChar { it.titlecase(Locale.getDefault()) }

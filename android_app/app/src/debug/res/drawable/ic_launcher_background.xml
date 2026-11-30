@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Test build: orange instead of blue, with a dark band across the bottom -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="0"
+                android:startY="0"
+                android:endX="108"
+                android:endY="108">
+                <item android:offset="0" android:color="#FFEA580C" />
+                <item android:offset="1" android:color="#FFB45309" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#CC1F2937"
+        android:pathData="M0,74h108v34h-108z" />
+</vector>
