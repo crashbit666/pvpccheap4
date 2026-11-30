@@ -32,6 +32,7 @@ import com.crashbit.pvpccheap4.R
 import com.crashbit.pvpccheap4.alerts.AlertsWorker
 import com.crashbit.pvpccheap4.ui.screens.account.AccountScreen
 import com.crashbit.pvpccheap4.ui.screens.devices.AddIntegrationScreen
+import com.crashbit.pvpccheap4.ui.screens.devices.DeviceHistoryScreen
 import com.crashbit.pvpccheap4.ui.screens.devices.DevicesScreen
 import com.crashbit.pvpccheap4.ui.screens.prices.PricesScreen
 import com.crashbit.pvpccheap4.ui.screens.rules.AddRuleScreen
@@ -48,6 +49,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object AddIntegrationKey : NavKey
 @Serializable data object AddRuleKey : NavKey
 @Serializable data class EditRuleKey(val ruleId: Int) : NavKey
+@Serializable data class DeviceHistoryKey(val deviceId: Int, val deviceName: String) : NavKey
 
 sealed class BottomNavItem(
     val key: NavKey,
@@ -130,8 +132,16 @@ fun MainScreen(
                     DevicesScreen(
                         onOpenAccount = { backStack.add(AccountKey) },
                         onAddIntegration = { backStack.add(AddIntegrationKey) },
+                        onOpenHistory = { device -> backStack.add(DeviceHistoryKey(device.id, device.name)) },
                         shouldRefresh = devicesChanged,
                         onRefreshConsumed = { devicesChanged = false }
+                    )
+                }
+                entry<DeviceHistoryKey> { key ->
+                    DeviceHistoryScreen(
+                        deviceId = key.deviceId,
+                        deviceName = key.deviceName,
+                        onNavigateBack = { backStack.removeLastOrNull() }
                     )
                 }
                 entry<AccountKey> {

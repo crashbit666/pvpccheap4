@@ -13,6 +13,7 @@ import com.crashbit.pvpccheap4.data.model.AuthResponse
 import com.crashbit.pvpccheap4.data.model.ControlDeviceRequest
 import com.crashbit.pvpccheap4.data.model.Device
 import com.crashbit.pvpccheap4.data.model.DeviceActionResponse
+import com.crashbit.pvpccheap4.data.model.DeviceHistory
 import com.crashbit.pvpccheap4.data.model.DeviceUsage
 import com.crashbit.pvpccheap4.data.model.DraftRuleRequest
 import com.crashbit.pvpccheap4.data.model.RuleDraft
@@ -116,6 +117,13 @@ interface ApiService {
 
     @GET("api/devices/{id}/usage")
     suspend fun getDeviceUsage(@Path("id") id: Int): Response<DeviceUsage>
+
+    // A day of the device; default today
+    @GET("api/devices/{id}/history")
+    suspend fun getDeviceHistory(
+        @Path("id") id: Int,
+        @Query("date") date: String? = null
+    ): Response<DeviceHistory>
 
     @GET("api/devices/{id}/state")
     suspend fun getDeviceState(@Path("id") id: Int): Response<DeviceActionResponse>

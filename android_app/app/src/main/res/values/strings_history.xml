@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Device history (charts) -->
+    <string name="history_open">Charts</string>
+    <string name="history_back">Back</string>
+    <string name="history_retry">Try again</string>
+    <string name="history_error">Could not load the history</string>
+    <string name="history_today">Today</string>
+    <string name="history_yesterday">Yesterday</string>
+    <string name="history_tomorrow">Tomorrow</string>
+    <string name="history_previous_day">Previous day</string>
+    <string name="history_next_day">Next day</string>
+    <string name="history_price_title">Price and hours on</string>
+    <string name="history_no_prices">There are no prices for this day yet.</string>
+    <string name="history_power_title">Measured power</string>
+    <string name="history_no_readings">This plug sent no power readings on this day.</string>
+    <string name="history_no_readings_off">It was not on this day.</string>
+    <string name="history_cost_title">Cost per hour</string>
+    <string name="history_events_title">What the rules did</string>
+    <string name="history_event_on">Switched on by “%1$s”</string>
+    <string name="history_event_off">Switched off by “%1$s”</string>
+    <string name="history_event_failed">“%1$s” could not switch it</string>
+    <plurals name="history_hours_on">
+        <item quantity="one">%1$d hour on</item>
+        <item quantity="other">%1$d hours on</item>
+    </plurals>
+    <string name="history_energy_cost">%1$s · you paid %2$s</string>
+    <string name="history_avg_prices">Average price while on: %1$s (day average: %2$s)</string>
+    <string name="history_avg_day">Day average: %1$s</string>
+    <string name="history_saved">You saved %1$s against the day average</string>
+    <string name="history_overpaid">You paid %1$s more than at the day average</string>
+    <string name="history_set_power">Set the device\'s power to see kWh and euros.</string>
+    <string name="history_state_on">On</string>
+    <string name="history_state_planned">Planned</string>
+    <string name="history_state_failed">Failed</string>
+    <string name="history_state_done">Already finished</string>
+    <string name="history_state_off">Off</string>
+</resources>

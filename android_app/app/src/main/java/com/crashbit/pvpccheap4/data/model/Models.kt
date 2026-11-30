@@ -413,3 +413,65 @@ data class Savings(
     val measuredHours: Int = 0,
     val devices: List<DeviceSavings> = emptyList()
 )
+
+/** A day of one device, hour by hour: price, what the rules did and the power measured (local times) */
+@Serializable
+data class DeviceHistory(
+    @SerialName("device_id")
+    val deviceId: Int,
+    @SerialName("device_name")
+    val deviceName: String,
+    /** YYYY-MM-DD */
+    val date: String,
+    @SerialName("power_watts")
+    val powerWatts: Int? = null,
+    val hours: List<HistoryHour> = emptyList(),
+    val readings: List<PowerReading> = emptyList(),
+    val events: List<HistoryEvent> = emptyList(),
+    @SerialName("hours_on")
+    val hoursOn: Int = 0,
+    @SerialName("measured_hours")
+    val measuredHours: Int = 0,
+    @SerialName("energy_kwh")
+    val energyKwh: Double? = null,
+    @SerialName("cost_eur")
+    val costEur: Double? = null,
+    @SerialName("avg_price_paid")
+    val avgPricePaid: Double? = null,
+    @SerialName("avg_price_day")
+    val avgPriceDay: Double? = null,
+    @SerialName("saved_eur")
+    val savedEur: Double? = null
+)
+
+@Serializable
+data class HistoryHour(
+    /** Start of the hour, "2026-11-30T14:00:00" */
+    val hour: String,
+    val price: Double? = null,
+    /** on, planned, failed, done or off */
+    val state: String,
+    @SerialName("avg_watts")
+    val avgWatts: Double? = null,
+    @SerialName("energy_kwh")
+    val energyKwh: Double? = null,
+    @SerialName("cost_eur")
+    val costEur: Double? = null
+)
+
+@Serializable
+data class PowerReading(
+    val at: String,
+    val watts: Float
+)
+
+@Serializable
+data class HistoryEvent(
+    val at: String,
+    @SerialName("rule_name")
+    val ruleName: String,
+    /** turn_on or turn_off */
+    val action: String,
+    val success: Boolean,
+    val error: String? = null
+)

@@ -9,6 +9,7 @@ import com.crashbit.pvpccheap4.data.model.ProviderStatus
 import com.crashbit.pvpccheap4.data.model.ControlDeviceRequest
 import com.crashbit.pvpccheap4.data.model.Device
 import com.crashbit.pvpccheap4.data.model.DeviceActionResponse
+import com.crashbit.pvpccheap4.data.model.DeviceHistory
 import com.crashbit.pvpccheap4.data.model.DeviceUsage
 import com.crashbit.pvpccheap4.data.model.DraftRuleRequest
 import com.crashbit.pvpccheap4.data.model.RuleDraft
@@ -209,6 +210,19 @@ class DeviceRepository @Inject constructor(
                 Result.Success(response.body()!!)
             } else {
                 Result.Error(context.getString(R.string.devices_error_device_usage), response.code())
+            }
+        } catch (e: Exception) {
+            Result.fromException(e)
+        }
+    }
+
+    suspend fun getDeviceHistory(id: Int, date: String?): Result<DeviceHistory> {
+        return try {
+            val response = apiService.getDeviceHistory(id, date)
+            if (response.isSuccessful && response.body() != null) {
+                Result.Success(response.body()!!)
+            } else {
+                Result.Error(context.getString(R.string.history_error), response.code())
             }
         } catch (e: Exception) {
             Result.fromException(e)

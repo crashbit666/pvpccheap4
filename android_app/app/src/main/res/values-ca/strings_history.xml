@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Device history (charts) -->
+    <string name="history_open">Gràfics</string>
+    <string name="history_back">Enrere</string>
+    <string name="history_retry">Tornar-ho a provar</string>
+    <string name="history_error">No s\'ha pogut carregar l\'historial</string>
+    <string name="history_today">Avui</string>
+    <string name="history_yesterday">Ahir</string>
+    <string name="history_tomorrow">Demà</string>
+    <string name="history_previous_day">Dia anterior</string>
+    <string name="history_next_day">Dia següent</string>
+    <string name="history_price_title">Preu i hores enceses</string>
+    <string name="history_no_prices">Encara no hi ha preus d\'aquest dia.</string>
+    <string name="history_power_title">Potència mesurada</string>
+    <string name="history_no_readings">Aquest endoll no ha enviat lectures de potència aquest dia.</string>
+    <string name="history_no_readings_off">Aquest dia no ha estat encès.</string>
+    <string name="history_cost_title">Cost per hora</string>
+    <string name="history_events_title">Què han fet les regles</string>
+    <string name="history_event_on">Encès per «%1$s»</string>
+    <string name="history_event_off">Apagat per «%1$s»</string>
+    <string name="history_event_failed">«%1$s» no ha pogut canviar-lo</string>
+    <plurals name="history_hours_on">
+        <item quantity="one">%1$d hora encès</item>
+        <item quantity="many">%1$d hores encès</item>
+        <item quantity="other">%1$d hores encès</item>
+    </plurals>
+    <string name="history_energy_cost">%1$s · has pagat %2$s</string>
+    <string name="history_avg_prices">Preu mitjà quan estava encès: %1$s (mitjana del dia: %2$s)</string>
+    <string name="history_avg_day">Mitjana del dia: %1$s</string>
+    <string name="history_saved">Has estalviat %1$s respecte a la mitjana del dia</string>
+    <string name="history_overpaid">Has pagat %1$s més que a la mitjana del dia</string>
+    <string name="history_set_power">Posa la potència del dispositiu per veure els kWh i els euros.</string>
+    <string name="history_state_on">Encès</string>
+    <string name="history_state_planned">Previst</string>
+    <string name="history_state_failed">Ha fallat</string>
+    <string name="history_state_done">Ja havia acabat</string>
+    <string name="history_state_off">Apagat</string>
+</resources>

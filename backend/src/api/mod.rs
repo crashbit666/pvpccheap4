@@ -5,6 +5,7 @@ pub mod alerts;
 pub mod auth;
 pub mod billing;
 pub mod devices;
+pub mod history;
 pub mod integrations;
 pub mod legal;
 pub mod prices;
@@ -64,6 +65,7 @@ pub fn config(cfg: &mut web::ServiceConfig) {
             .service(devices::control_device)
             .service(devices::get_device_state)
             .service(devices::get_device_usage)
+            .service(history::get_device_history)
             .service(devices::update_device)
             .service(devices::delete_device),
     );

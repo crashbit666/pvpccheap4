@@ -69,6 +69,7 @@ import java.time.format.DateTimeFormatter
 fun DevicesScreen(
     onOpenAccount: () -> Unit,
     onAddIntegration: () -> Unit = {},
+    onOpenHistory: (Device) -> Unit = {},
     shouldRefresh: Boolean = false,
     onRefreshConsumed: () -> Unit = {},
     viewModel: DevicesViewModel = hiltViewModel()
@@ -247,7 +248,8 @@ fun DevicesScreen(
                                 device = device,
                                 rules = uiState.rulesByDevice[device.id].orEmpty(),
                                 onToggle = { viewModel.toggleDevice(device) },
-                                onClick = { editingPower = device }
+                                onClick = { editingPower = device },
+                                onHistory = { onOpenHistory(device) }
                             )
                         }
                     }
@@ -413,7 +415,8 @@ fun DeviceCard(
     device: Device,
     rules: List<String>,
     onToggle: () -> Unit,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onHistory: () -> Unit
 ) {
     Card(
         onClick = onClick,
@@ -451,7 +454,11 @@ fun DeviceCard(
                 )
             }
 
-            Spacer(modifier = Modifier.width(16.dp))
+            IconButton(onClick = onHistory) {
+                Icon(painterResource(R.drawable.ic_bar_chart), contentDescription = stringResource(R.string.history_open))
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
 
             Switch(
                 checked = device.isOn,

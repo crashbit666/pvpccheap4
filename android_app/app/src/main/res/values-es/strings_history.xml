@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Device history (charts) -->
+    <string name="history_open">Gráficos</string>
+    <string name="history_back">Atrás</string>
+    <string name="history_retry">Reintentar</string>
+    <string name="history_error">No se ha podido cargar el historial</string>
+    <string name="history_today">Hoy</string>
+    <string name="history_yesterday">Ayer</string>
+    <string name="history_tomorrow">Mañana</string>
+    <string name="history_previous_day">Día anterior</string>
+    <string name="history_next_day">Día siguiente</string>
+    <string name="history_price_title">Precio y horas encendido</string>
+    <string name="history_no_prices">Todavía no hay precios de este día.</string>
+    <string name="history_power_title">Potencia medida</string>
+    <string name="history_no_readings">Este enchufe no ha enviado lecturas de potencia este día.</string>
+    <string name="history_no_readings_off">Este día no ha estado encendido.</string>
+    <string name="history_cost_title">Coste por hora</string>
+    <string name="history_events_title">Qué han hecho las reglas</string>
+    <string name="history_event_on">Encendido por «%1$s»</string>
+    <string name="history_event_off">Apagado por «%1$s»</string>
+    <string name="history_event_failed">«%1$s» no ha podido cambiarlo</string>
+    <plurals name="history_hours_on">
+        <item quantity="one">%1$d hora encendido</item>
+        <item quantity="many">%1$d horas encendido</item>
+        <item quantity="other">%1$d horas encendido</item>
+    </plurals>
+    <string name="history_energy_cost">%1$s · has pagado %2$s</string>
+    <string name="history_avg_prices">Precio medio cuando estaba encendido: %1$s (media del día: %2$s)</string>
+    <string name="history_avg_day">Media del día: %1$s</string>
+    <string name="history_saved">Has ahorrado %1$s respecto a la media del día</string>
+    <string name="history_overpaid">Has pagado %1$s más que con la media del día</string>
+    <string name="history_set_power">Pon la potencia del dispositivo para ver los kWh y los euros.</string>
+    <string name="history_state_on">Encendido</string>
+    <string name="history_state_planned">Previsto</string>
+    <string name="history_state_failed">Ha fallado</string>
+    <string name="history_state_done">Ya había terminado</string>
+    <string name="history_state_off">Apagado</string>
+</resources>
