@@ -81,6 +81,14 @@ fet i afegeix la data.
       (`POST /api/rules/draft`), es valida com una de feta a mà i omple el
       formulari, sense desar res. 30 propostes al dia. *Fet 22/10/2026.*
       Cal posar `ANTHROPIC_API_KEY` al `servidor/.env` per activar-la.
+- [x] **Gràfics per dispositiu**: botó de gràfics a cada dispositiu; per a
+      cada dia (enrere fins a 400 dies, endavant fins a demà) mostra el
+      resum (hores enceses, kWh, cost, preu mitjà pagat respecte del dia,
+      estalvi), el preu de cada hora pintat segons el que va fer la regla
+      (encès, previst, ha fallat, ja havia acabat, apagat), la potència
+      mesurada amb la franja de les hores enceses, el cost de cada hora i
+      les ordres de les regles agrupades per franges
+      (`GET /api/devices/{id}/history?date=`). Gratuït. *Fet 30/11/2026, versió 1.4.*
 - [ ] Temps i temperatura per a la calefacció (previsió, termòstat).
 - [ ] No passar de la potència contractada en tenir diversos aparells encesos.
 - [ ] Plaques solars: aprofitar l'excedent abans que la xarxa.
@@ -203,6 +211,9 @@ fet i afegeix la data.
       als provadors. 14 dies amb 12 inscrits.
       La 1.3 (Canàries, tarifa indexada, Europa, avís de Meross) és la
       següent.
+      La 1.4 (gràfics per dispositiu) enviada a revisió el 30/11/2026.
+      La versió de proves (`debug`) es diu «PVPC proves» i té la icona
+      taronja, per no confondre-la amb la de Google Play.
 - [ ] Publicar a Google Play (fitxa, privacitat, esborrat de compte ✓).
 
 ## Ordre proposat
