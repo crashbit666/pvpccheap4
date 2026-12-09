@@ -1,5 +1,6 @@
 package com.crashbit.pvpccheap4.ui.screens.auth
 
+import com.crashbit.pvpccheap4.ui.PasswordField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,7 +33,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.crashbit.pvpccheap4.BuildConfig
@@ -119,35 +119,24 @@ fun RegisterScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            OutlinedTextField(
+            PasswordField(
                 value = password,
                 onValueChange = { password = it },
-                label = { Text(stringResource(R.string.account_password)) },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password,
-                    imeAction = ImeAction.Next
-                ),
+                label = stringResource(R.string.account_password),
+                imeAction = ImeAction.Next,
                 modifier = Modifier.fillMaxWidth()
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            OutlinedTextField(
+            val mismatch = confirmPassword.isNotEmpty() && password != confirmPassword
+            PasswordField(
                 value = confirmPassword,
                 onValueChange = { confirmPassword = it },
-                label = { Text(stringResource(R.string.account_confirm_password)) },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password,
-                    imeAction = ImeAction.Done
-                ),
-                isError = confirmPassword.isNotEmpty() && password != confirmPassword,
-                supportingText = if (confirmPassword.isNotEmpty() && password != confirmPassword) {
-                    { Text(stringResource(R.string.account_passwords_mismatch)) }
-                } else null,
+                label = stringResource(R.string.account_confirm_password),
+                imeAction = ImeAction.Done,
+                isError = mismatch,
+                supportingText = if (mismatch) stringResource(R.string.account_passwords_mismatch) else null,
                 modifier = Modifier.fillMaxWidth()
             )
 

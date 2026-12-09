@@ -1,5 +1,6 @@
 package com.crashbit.pvpccheap4.ui.screens.devices
 
+import com.crashbit.pvpccheap4.ui.PasswordField
 import com.crashbit.pvpccheap4.R
 import androidx.annotation.StringRes
 import androidx.compose.ui.res.painterResource
@@ -46,8 +47,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -250,19 +249,30 @@ fun AddIntegrationScreen(
 
             selectedProvider.fields.forEachIndexed { index, field ->
                 Spacer(modifier = Modifier.height(16.dp))
-                OutlinedTextField(
-                    value = values[field.key] ?: "",
-                    onValueChange = { values[field.key] = it },
-                    label = { Text(stringResource(field.label)) },
-                    placeholder = field.placeholder?.let { { Text(it) } },
-                    singleLine = true,
-                    visualTransformation = if (field.secret) PasswordVisualTransformation() else VisualTransformation.None,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = field.keyboardType,
-                        imeAction = if (index == selectedProvider.fields.lastIndex) ImeAction.Done else ImeAction.Next
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                val imeAction = if (index == selectedProvider.fields.lastIndex) ImeAction.Done else ImeAction.Next
+                if (field.secret) {
+                    PasswordField(
+                        value = values[field.key] ?: "",
+                        onValueChange = { values[field.key] = it },
+                        label = stringResource(field.label),
+                        placeholder = field.placeholder,
+                        imeAction = imeAction,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    OutlinedTextField(
+                        value = values[field.key] ?: "",
+                        onValueChange = { values[field.key] = it },
+                        label = { Text(stringResource(field.label)) },
+                        placeholder = field.placeholder?.let { { Text(it) } },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = field.keyboardType,
+                            imeAction = imeAction
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(24.dp))

@@ -11,15 +11,15 @@ plugins {
 android {
     namespace = "com.crashbit.pvpccheap4"
     compileSdk {
-        version = release(37)
+        version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
         applicationId = "com.crashbit.pvpccheap4"
         minSdk = 34
         targetSdk = 37
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.4.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -48,6 +48,9 @@ android {
             // R8: smaller and faster code (Google Play warns when it is off)
             isMinifyEnabled = true
             isShrinkResources = true
+            // Native debug symbols inside the AAB: Google Play symbolicates native crashes
+            // (without them it warns on every upload)
+            ndk { debugSymbolLevel = "FULL" }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -103,6 +106,8 @@ dependencies {
     // Hilt DI
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+    // Hilt 2.61 bundles a kotlin-metadata-jvm that only reads up to Kotlin 2.4 metadata
+    ksp(libs.kotlin.metadata.jvm)
     implementation(libs.hilt.lifecycle.viewmodel.compose)
 
     // Networking
