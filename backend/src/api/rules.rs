@@ -253,6 +253,26 @@ pub struct RuleResponse {
     pub last_triggered_at: Option<String>,
 }
 
+impl RuleResponse {
+    fn new(rule: AutomationRule, device_name: String) -> Self {
+        RuleResponse {
+            id: rule.id,
+            user_id: rule.user_id,
+            device_id: rule.device_id,
+            device_name,
+            name: rule.name,
+            rule_type: rule.rule_type,
+            action: rule.action,
+            config: rule.config,
+            is_enabled: rule.is_enabled,
+            priority: rule.priority,
+            created_at: rule.created_at.to_string(),
+            updated_at: rule.updated_at.to_string(),
+            last_triggered_at: rule.last_triggered_at.map(|t| t.to_string()),
+        }
+    }
+}
+
 #[derive(Serialize)]
 pub struct ExecutionResponse {
     pub id: i32,
@@ -295,21 +315,7 @@ pub async fn list_rules(pool: web::Data<DbPool>, claims: Claims) -> impl Respond
 
     let response: Vec<RuleResponse> = results
         .into_iter()
-        .map(|(rule, device_name)| RuleResponse {
-            id: rule.id,
-            user_id: rule.user_id,
-            device_id: rule.device_id,
-            device_name,
-            name: rule.name,
-            rule_type: rule.rule_type,
-            action: rule.action,
-            config: rule.config,
-            is_enabled: rule.is_enabled,
-            priority: rule.priority,
-            created_at: rule.created_at.to_string(),
-            updated_at: rule.updated_at.to_string(),
-            last_triggered_at: rule.last_triggered_at.map(|t| t.to_string()),
-        })
+        .map(|(rule, device_name)| RuleResponse::new(rule, device_name))
         .collect();
 
     HttpResponse::Ok().json(response)
@@ -343,24 +349,7 @@ pub async fn get_rule(
         .unwrap_or(None);
 
     match result {
-        Some((rule, device_name)) => {
-            let response = RuleResponse {
-                id: rule.id,
-                user_id: rule.user_id,
-                device_id: rule.device_id,
-                device_name,
-                name: rule.name,
-                rule_type: rule.rule_type,
-                action: rule.action,
-                config: rule.config,
-                is_enabled: rule.is_enabled,
-                priority: rule.priority,
-                created_at: rule.created_at.to_string(),
-                updated_at: rule.updated_at.to_string(),
-                last_triggered_at: rule.last_triggered_at.map(|t| t.to_string()),
-            };
-            HttpResponse::Ok().json(response)
-        }
+        Some((rule, device_name)) => HttpResponse::Ok().json(RuleResponse::new(rule, device_name)),
         None => HttpResponse::NotFound().body("Rule not found"),
     }
 }
@@ -808,9 +797,11 @@ pub async fn toggle_rule(
     };
 
     // Get current rule
-    let rule: AutomationRule = match automation_rules::table
+    let (mut rule, device_name): (AutomationRule, String) = match automation_rules::table
+        .inner_join(devices::table)
         .filter(automation_rules::id.eq(rule_id))
         .filter(automation_rules::user_id.eq(user_id))
+        .select((AutomationRule::as_select(), devices::name))
         .first(&mut conn)
     {
         Ok(r) => r,
@@ -846,10 +837,10 @@ pub async fn toggle_rule(
         release_device(&pool, &registry, rule_id).await;
     }
 
-    HttpResponse::Ok().json(serde_json::json!({
-        "id": rule_id,
-        "is_enabled": new_status
-    }))
+    // The app reads the whole rule back (Response<Rule>), not just the new status
+    rule.is_enabled = new_status;
+    rule.updated_at = now;
+    HttpResponse::Ok().json(RuleResponse::new(rule, device_name))
 }
 
 /// Get execution history for a rule
