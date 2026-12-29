@@ -230,6 +230,40 @@ data class DeviceState(
     val powerConsumptionWatts: Float? = null
 )
 
+// Presence models
+@Serializable
+data class Presence(
+    val phones: List<Phone> = emptyList(),
+    /** There are phones and all of them are away */
+    @SerialName("nobody_home")
+    val nobodyHome: Boolean = false
+)
+
+@Serializable
+data class Phone(
+    @SerialName("installation_id")
+    val installationId: String,
+    val name: String,
+    @SerialName("at_home")
+    val atHome: Boolean,
+    /** Last time it reported, local ("2026-12-29T13:05:00") */
+    @SerialName("seen_at")
+    val seenAt: String
+)
+
+@Serializable
+data class RegisterPhoneRequest(
+    val name: String,
+    @SerialName("at_home")
+    val atHome: Boolean
+)
+
+@Serializable
+data class PhoneStateRequest(
+    @SerialName("at_home")
+    val atHome: Boolean
+)
+
 // Rule models
 @Serializable
 data class Rule(
@@ -253,7 +287,9 @@ data class Rule(
     @SerialName("updated_at")
     val updatedAt: String? = null,
     @SerialName("last_triggered_at")
-    val lastTriggeredAt: String? = null
+    val lastTriggeredAt: String? = null,
+    /** Only runs when somebody is at home, and nobody is right now */
+    val paused: Boolean = false
 )
 
 @Serializable
@@ -275,6 +311,9 @@ data class RuleConfig(
     /** Turn off when the measured power drops (the appliance finished) */
     @SerialName("stop_when_done")
     val stopWhenDone: Boolean? = null,
+    /** Paused while all the registered phones are away */
+    @SerialName("only_home")
+    val onlyHome: Boolean? = null,
     /** One-off: only the next window, then the rule disables itself */
     val once: Boolean? = null,
     /** The date of that window ("YYYY-MM-DD"), set by the server */

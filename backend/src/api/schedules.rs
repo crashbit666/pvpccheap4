@@ -131,6 +131,7 @@ pub async fn get_schedule(
                 "failed" => "failed",
                 "missed" => "missed",
                 "done" => "done",
+                "away" => "away",
                 _ => "pending",
             };
 

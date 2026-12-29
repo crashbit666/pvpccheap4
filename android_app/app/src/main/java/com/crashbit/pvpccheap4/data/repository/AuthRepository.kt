@@ -15,6 +15,7 @@ import com.crashbit.pvpccheap4.data.model.ForgotPasswordRequest
 import com.crashbit.pvpccheap4.data.model.DeleteAccountRequest
 import com.crashbit.pvpccheap4.data.model.LoginRequest
 import com.crashbit.pvpccheap4.data.model.RegisterRequest
+import com.crashbit.pvpccheap4.presence.HomePresence
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
@@ -76,7 +77,8 @@ sealed class Result<out T> {
 class AuthRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val apiService: ApiService,
-    private val tokenManager: TokenManager
+    private val tokenManager: TokenManager,
+    private val homePresence: HomePresence
 ) {
     init {
         ResultMessages.init(context)
@@ -225,6 +227,7 @@ class AuthRepository @Inject constructor(
             when {
                 response.isSuccessful -> {
                     tokenManager.clearSession()
+                    homePresence.disable()
                     Result.Success(Unit)
                 }
                 response.code() == 403 -> Result.Error(context.getString(R.string.account_error_wrong_password), 403)
@@ -236,7 +239,10 @@ class AuthRepository @Inject constructor(
     }
 
     suspend fun logout() {
+        val token = tokenManager.getTokenSync()
         tokenManager.clearSession()
+        // This phone no longer tells whether somebody is at home
+        homePresence.disable(token)
     }
 
     suspend fun getCurrentUser(): Result<AuthResponse> {

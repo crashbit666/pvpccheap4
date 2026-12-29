@@ -29,4 +29,5 @@
     <string name="main_error_prices">No se han podido cargar los precios</string>
     <string name="main_error_prices_tomorrow">No se han podido cargar los precios de mañana</string>
     <string name="main_error_cheapest_hours">No se han podido cargar las horas más baratas</string>
+    <string name="main_status_away">Nadie en casa</string>
 </resources>

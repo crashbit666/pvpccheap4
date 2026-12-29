@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="presence_title">Alguien en casa</string>
+    <string name="presence_text_empty">Añade los móviles de la gente de casa y elige, en cada regla, si solo debe funcionar cuando hay alguien. Cuando todos estén fuera, la regla apaga el aparato y queda en pausa.</string>
+    <string name="presence_text_home">Hay alguien en casa: las reglas funcionan como siempre.</string>
+    <string name="presence_text_away">No hay nadie en casa: las reglas que necesitan a alguien están en pausa.</string>
+    <string name="presence_add">Añadir este móvil</string>
+    <string name="presence_add_hint">Hazlo cuando estés en casa: la casa será donde está ahora el móvil.</string>
+    <string name="presence_this_phone">%1$s (este móvil)</string>
+    <string name="presence_phone_home">En casa · última noticia %1$s</string>
+    <string name="presence_phone_away">Fuera · última noticia %1$s</string>
+    <string name="presence_remove">Quitar %1$s</string>
+    <string name="presence_enabled">Hecho: este móvil dirá si estás en casa</string>
+    <string name="presence_removed">Móvil quitado</string>
+    <string name="presence_disclosure_title">Ubicación, también con la app cerrada</string>
+    <string name="presence_disclosure_text">PVPC Cheap recoge datos de ubicación para saber cuándo sales o llegas a casa y pausar o reanudar las reglas, incluso cuando la app está cerrada o no la usas.\n\nLa posición de tu casa solo se guarda en este móvil. El servidor solo recibe «en casa» o «fuera», nunca dónde estás, y no se usa para publicidad.\n\nAndroid te lo pedirá dos veces: elige la ubicación precisa y después «Permitir siempre». Puedes quitar el móvil de aquí cuando quieras.</string>
+    <string name="presence_disclosure_accept">Continuar</string>
+    <string name="presence_disclosure_decline">No, gracias</string>
+    <string name="presence_settings_title">Falta el permiso</string>
+    <string name="presence_settings_text">Para saber si estás en casa con la app cerrada, Android necesita el permiso de ubicación en «Permitir siempre», con la ubicación precisa activada.\n\nAbre los ajustes, toca Permisos › Ubicación y después vuelve a añadir el móvil.</string>
+    <string name="presence_settings_open">Abrir ajustes</string>
+    <string name="presence_error_load">No se han podido cargar los móviles</string>
+    <string name="presence_error_permission">Falta el permiso de ubicación «Permitir siempre»</string>
+    <string name="presence_error_location">No se ha encontrado una ubicación lo bastante precisa. Comprueba que la ubicación esté activada y vuelve a probar cerca de una ventana.</string>
+    <string name="presence_error_save">No se ha podido guardar el móvil</string>
+    <string name="presence_error_geofence">Ahora Android no puede vigilar tu casa. Comprueba que la ubicación y su precisión (búsqueda de Wi-Fi) estén activadas.</string>
+</resources>

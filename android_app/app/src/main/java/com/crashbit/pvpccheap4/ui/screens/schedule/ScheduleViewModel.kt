@@ -71,6 +71,7 @@ class ScheduleViewModel @Inject constructor(
             "retrying" -> ScheduleStatus.RETRYING
             "missed" -> ScheduleStatus.MISSED
             "done" -> ScheduleStatus.DONE
+            "away" -> ScheduleStatus.AWAY
             "pending" -> ScheduleStatus.PENDING
             "executing" -> ScheduleStatus.EXECUTING
             else -> ScheduleStatus.PENDING

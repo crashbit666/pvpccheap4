@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="presence_title">Algú a casa</string>
+    <string name="presence_text_empty">Afegeix els mòbils de la gent de casa i tria, a cada regla, si només ha de funcionar quan hi ha algú. Quan tots siguin fora, la regla apaga l\'aparell i queda en pausa.</string>
+    <string name="presence_text_home">Hi ha algú a casa: les regles funcionen com sempre.</string>
+    <string name="presence_text_away">No hi ha ningú a casa: les regles que necessiten algú estan en pausa.</string>
+    <string name="presence_add">Afegeix aquest mòbil</string>
+    <string name="presence_add_hint">Fes-ho quan siguis a casa: la casa serà on és ara el mòbil.</string>
+    <string name="presence_this_phone">%1$s (aquest mòbil)</string>
+    <string name="presence_phone_home">A casa · última notícia %1$s</string>
+    <string name="presence_phone_away">Fora · última notícia %1$s</string>
+    <string name="presence_remove">Treu %1$s</string>
+    <string name="presence_enabled">Fet: aquest mòbil dirà si ets a casa</string>
+    <string name="presence_removed">Mòbil tret</string>
+    <string name="presence_disclosure_title">Ubicació, també amb l\'app tancada</string>
+    <string name="presence_disclosure_text">PVPC Cheap recull dades d\'ubicació per saber quan surts o arribes a casa i posar en pausa o reprendre les regles, fins i tot quan l\'app està tancada o no la fas servir.\n\nLa posició de casa teva només es guarda en aquest mòbil. El servidor només rep «a casa» o «fora», mai on ets, i no es fa servir per a publicitat.\n\nAndroid t\'ho demanarà dues vegades: tria la ubicació precisa i després «Permet sempre». Pots treure el mòbil d\'aquí quan vulguis.</string>
+    <string name="presence_disclosure_accept">Continua</string>
+    <string name="presence_disclosure_decline">No, gràcies</string>
+    <string name="presence_settings_title">Falta el permís</string>
+    <string name="presence_settings_text">Per saber si ets a casa amb l\'app tancada, Android necessita el permís d\'ubicació en «Permet sempre», amb la ubicació precisa activada.\n\nObre la configuració, toca Permisos › Ubicació i després torna a afegir el mòbil.</string>
+    <string name="presence_settings_open">Obre la configuració</string>
+    <string name="presence_error_load">No s\'han pogut carregar els mòbils</string>
+    <string name="presence_error_permission">Falta el permís d\'ubicació «Permet sempre»</string>
+    <string name="presence_error_location">No s\'ha trobat una ubicació prou precisa. Comprova que la ubicació estigui activada i torna-ho a provar a prop d\'una finestra.</string>
+    <string name="presence_error_save">No s\'ha pogut desar el mòbil</string>
+    <string name="presence_error_geofence">Ara Android no pot vigilar casa teva. Comprova que la ubicació i la seva precisió (cerca de Wi-Fi) estiguin activades.</string>
+</resources>

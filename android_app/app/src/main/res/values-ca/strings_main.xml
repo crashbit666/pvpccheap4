@@ -29,4 +29,5 @@
     <string name="main_error_prices">No s\'han pogut carregar els preus</string>
     <string name="main_error_prices_tomorrow">No s\'han pogut carregar els preus de demà</string>
     <string name="main_error_cheapest_hours">No s\'han pogut carregar les hores més barates</string>
+    <string name="main_status_away">Ningú a casa</string>
 </resources>

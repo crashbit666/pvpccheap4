@@ -362,6 +362,8 @@ fun AccountScreen(
                 }
             }
 
+            PresenceCard(onMessage = { snackbarHostState.showSnackbar(it) })
+
             uiState.account?.let { account ->
                 val email = account.email
                 SettingsCard(
@@ -626,7 +628,7 @@ private fun PlanCard(account: Account, billing: BillingState, onBuy: (Plan) -> U
 }
 
 @Composable
-private fun SettingsCard(
+internal fun SettingsCard(
     title: String,
     text: String,
     danger: Boolean = false,

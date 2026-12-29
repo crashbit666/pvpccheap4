@@ -409,6 +409,7 @@ fun AddRuleScreen(
     var deadlineHours by remember { mutableIntStateOf(4) }
     var stopWhenDone by remember { mutableStateOf(false) }
     var once by remember { mutableStateOf(false) }
+    var onlyHome by remember { mutableStateOf(false) }
     // Only plugs that measure their power can tell when the appliance finished
     val canStopWhenDone = selectedDevice?.measuresPower == true && selectedRuleType != RuleType.MANUAL
     var pickingDeadline by remember { mutableStateOf<Boolean?>(null) } // true = ready time, false = start
@@ -471,6 +472,7 @@ fun AddRuleScreen(
         val config = rule.config
         stopWhenDone = config.stopWhenDone == true
         once = config.once == true
+        onlyHome = config.onlyHome == true
         when (selectedRuleType) {
             RuleType.CHEAPEST_HOURS -> {
                 config.cheapestHours?.let { cheapestHours = it }
@@ -894,6 +896,21 @@ fun AddRuleScreen(
                     }
                     Switch(checked = once, onCheckedChange = { once = it })
                 }
+                Spacer(modifier = Modifier.height(16.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.rules_only_home_title), style = MaterialTheme.typography.titleSmall)
+                            InfoButton(RuleHelp.onlyHome)
+                        }
+                        Text(
+                            stringResource(R.string.rules_only_home_info),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(checked = onlyHome, onCheckedChange = { onlyHome = it })
+                }
             }
 
             if (canStopWhenDone) {
@@ -959,7 +976,8 @@ fun AddRuleScreen(
                             action = "turn_on",
                             config = config.copy(
                                 stopWhenDone = if (canStopWhenDone && stopWhenDone) true else null,
-                                once = if (once && selectedRuleType != RuleType.MANUAL) true else null
+                                once = if (once && selectedRuleType != RuleType.MANUAL) true else null,
+                                onlyHome = if (onlyHome && selectedRuleType != RuleType.MANUAL) true else null
                             ),
                             isEnabled = true
                         )

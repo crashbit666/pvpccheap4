@@ -429,6 +429,17 @@ async fn retry_failed_executions(pool: Arc<DbPool>) {
         _ => {}
     }
 
+    // Nobody at home: switch off what the rules that need somebody had on
+    for result in engine.release_paused_rules().await {
+        if !result.success {
+            log::warn!(
+                "Could not turn off the device of paused rule {}: {:?}",
+                result.rule_id,
+                result.error_message
+            );
+        }
+    }
+
     // Then retry failed executions
     let results = engine.retry_failed_executions().await;
 

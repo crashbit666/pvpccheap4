@@ -18,8 +18,8 @@ android {
         applicationId = "com.crashbit.pvpccheap4"
         minSdk = 34
         targetSdk = 37
-        versionCode = 6
-        versionName = "1.4.1"
+        versionCode = 7
+        versionName = "1.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -121,6 +121,7 @@ dependencies {
     implementation(libs.datastore.preferences)
     implementation(libs.work.runtime.ktx)
     implementation(libs.billing.ktx)
+    implementation(libs.play.services.location)
 
     // Testing
     testImplementation(libs.junit)

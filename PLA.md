@@ -81,6 +81,15 @@ fet i afegeix la data.
       (`POST /api/rules/draft`), es valida com una de feta a mà i omple el
       formulari, sense desar res. 30 propostes al dia. *Fet 22/10/2026.*
       Cal posar `ANTHROPIC_API_KEY` al `servidor/.env` per activar-la.
+- [ ] **Només si hi ha algú a casa**: opció a cada regla (`only_home`). Cada
+      mòbil afegit a Compte vigila un cercle de 150 m al voltant de casa
+      (geofence d'Android) i només diu «a casa» o «fora» (`/api/presence`).
+      Quan tots són fora, el cron apaga en un minut el que la regla tenia
+      encès i la deixa en pausa (estat `away`); si algú torna dins la mateixa
+      hora, la reprèn. Sense mòbils afegits, la regla funciona sempre.
+      *Codi fet 29/12/2026 (app 1.5).* Falta: desplegar, provar-ho amb el mòbil
+      i, a Google Play, la declaració d'ubicació en segon pla (amb vídeo) i la
+      secció de seguretat de les dades.
 - [x] **Gràfics per dispositiu**: botó de gràfics a cada dispositiu; per a
       cada dia (enrere fins a 400 dies, endavant fins a demà) mostra el
       resum (hores enceses, kWh, cost, preu mitjà pagat respecte del dia,

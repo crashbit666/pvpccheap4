@@ -62,6 +62,7 @@ enum class ScheduleStatus {
     RETRYING,
     MISSED,
     DONE,
+    AWAY,
     PENDING,
     EXECUTING
 }
@@ -242,6 +243,7 @@ fun StatusBadge(status: ScheduleStatus) {
         ScheduleStatus.RETRYING -> Triple(stringResource(R.string.main_status_retrying), Color(0xFFFF9800).copy(alpha = 0.2f), Color(0xFFFF9800))
         ScheduleStatus.MISSED -> Triple(stringResource(R.string.main_status_missed), Color(0xFF9E9E9E).copy(alpha = 0.2f), Color(0xFF757575))
         ScheduleStatus.DONE -> Triple(stringResource(R.string.main_status_done), Color(0xFF4CAF50).copy(alpha = 0.1f), Color(0xFF4CAF50))
+        ScheduleStatus.AWAY -> Triple(stringResource(R.string.main_status_away), Color(0xFF9E9E9E).copy(alpha = 0.2f), Color(0xFF757575))
         ScheduleStatus.PENDING -> Triple(stringResource(R.string.main_status_pending), Color(0xFF9E9E9E).copy(alpha = 0.2f), Color(0xFF9E9E9E))
         ScheduleStatus.EXECUTING -> Triple(stringResource(R.string.main_status_executing), Color(0xFF2196F3).copy(alpha = 0.1f), Color(0xFF2196F3))
     }

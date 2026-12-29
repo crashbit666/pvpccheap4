@@ -30,6 +30,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.crashbit.pvpccheap4.R
 import com.crashbit.pvpccheap4.alerts.AlertsWorker
+import com.crashbit.pvpccheap4.presence.PresenceRefreshWorker
 import com.crashbit.pvpccheap4.ui.screens.account.AccountScreen
 import com.crashbit.pvpccheap4.ui.screens.devices.AddIntegrationScreen
 import com.crashbit.pvpccheap4.ui.screens.devices.DeviceHistoryScreen
@@ -108,6 +109,7 @@ fun MainScreen(
     ) { }
     LaunchedEffect(Unit) {
         AlertsWorker.schedule(context)
+        PresenceRefreshWorker.refreshNow(context)
         if (!AlertsWorker.canNotify(context)) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }

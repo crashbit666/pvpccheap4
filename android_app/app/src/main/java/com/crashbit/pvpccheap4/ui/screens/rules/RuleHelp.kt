@@ -34,6 +34,7 @@ object RuleHelp {
     val deadline = Help(R.string.rules_type_deadline_name, R.string.rules_help_deadline_text)
     val threshold = Help(R.string.rules_type_threshold_name, R.string.rules_help_threshold_text)
     val once = Help(R.string.rules_once_title, R.string.rules_help_once_text)
+    val onlyHome = Help(R.string.rules_only_home_title, R.string.rules_help_only_home_text)
     val stopWhenDone = Help(R.string.rules_stop_title, R.string.rules_help_stop_text)
     val schedule = Help(R.string.rules_schedule_title, R.string.rules_help_schedule_text)
 }

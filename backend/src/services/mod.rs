@@ -5,6 +5,7 @@ pub mod google_play;
 pub mod mailer;
 pub mod power_monitor;
 pub mod premium;
+pub mod presence;
 pub mod price_fetcher;
 pub mod provider_health;
 pub mod rule_assistant;

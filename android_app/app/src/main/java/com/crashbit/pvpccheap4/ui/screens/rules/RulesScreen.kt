@@ -200,6 +200,13 @@ fun RuleCard(
                         color = Color(0xFF4CAF50)
                     )
                 }
+                if (rule.isEnabled && rule.paused) {
+                    Text(
+                        text = stringResource(R.string.rules_card_paused),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.tertiary
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.width(8.dp))
@@ -255,7 +262,8 @@ private fun getRuleConfigSummary(rule: Rule): String? {
         else -> stringResource(R.string.rules_card_once)
     }
     val stop = if (config.stopWhenDone == true) stringResource(R.string.rules_card_stop) else null
-    return listOfNotNull(getRuleScheduleSummary(rule), once, stop).joinToString(" · ").ifEmpty { null }
+    val home = if (config.onlyHome == true) stringResource(R.string.rules_card_only_home) else null
+    return listOfNotNull(getRuleScheduleSummary(rule), once, stop, home).joinToString(" · ").ifEmpty { null }
 }
 
 @Composable

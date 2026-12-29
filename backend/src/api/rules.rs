@@ -8,6 +8,7 @@ use crate::{
         auth::Claims,
         automation_engine::AutomationEngine,
         premium,
+        presence::EmptyHomes,
         rule_assistant::{self, AssistantError, DailyLimit, DeviceInfo, Draft},
         schedule_computation::{ScheduleComputationService, parse_time_of_day, window_specs},
     },
@@ -56,6 +57,12 @@ fn validate_rule_config(rule_type: &str, config: &JsonValue) -> Result<(), Strin
         && !stop.is_boolean()
     {
         return Err("stop_when_done must be true or false".to_string());
+    }
+
+    if let Some(only_home) = config.get("only_home")
+        && !only_home.is_boolean()
+    {
+        return Err("only_home must be true or false".to_string());
     }
 
     // A one-off rule; "once_date" is set by the server when it is armed
@@ -251,10 +258,13 @@ pub struct RuleResponse {
     pub created_at: String,
     pub updated_at: String,
     pub last_triggered_at: Option<String>,
+    /// "only_home" and nobody is at home right now
+    pub paused: bool,
 }
 
 impl RuleResponse {
-    fn new(rule: AutomationRule, device_name: String) -> Self {
+    fn new(rule: AutomationRule, device_name: String, empty: &EmptyHomes) -> Self {
+        let paused = empty.pauses(&rule);
         RuleResponse {
             id: rule.id,
             user_id: rule.user_id,
@@ -269,6 +279,7 @@ impl RuleResponse {
             created_at: rule.created_at.to_string(),
             updated_at: rule.updated_at.to_string(),
             last_triggered_at: rule.last_triggered_at.map(|t| t.to_string()),
+            paused,
         }
     }
 }
@@ -313,9 +324,10 @@ pub async fn list_rules(pool: web::Data<DbPool>, claims: Claims) -> impl Respond
         Err(_) => return HttpResponse::InternalServerError().body("Error fetching rules"),
     };
 
+    let empty = EmptyHomes::load(&mut conn);
     let response: Vec<RuleResponse> = results
         .into_iter()
-        .map(|(rule, device_name)| RuleResponse::new(rule, device_name))
+        .map(|(rule, device_name)| RuleResponse::new(rule, device_name, &empty))
         .collect();
 
     HttpResponse::Ok().json(response)
@@ -349,7 +361,10 @@ pub async fn get_rule(
         .unwrap_or(None);
 
     match result {
-        Some((rule, device_name)) => HttpResponse::Ok().json(RuleResponse::new(rule, device_name)),
+        Some((rule, device_name)) => {
+            let empty = EmptyHomes::load(&mut conn);
+            HttpResponse::Ok().json(RuleResponse::new(rule, device_name, &empty))
+        }
         None => HttpResponse::NotFound().body("Rule not found"),
     }
 }
@@ -840,7 +855,8 @@ pub async fn toggle_rule(
     // The app reads the whole rule back (Response<Rule>), not just the new status
     rule.is_enabled = new_status;
     rule.updated_at = now;
-    HttpResponse::Ok().json(RuleResponse::new(rule, device_name))
+    let empty = EmptyHomes::load(&mut conn);
+    HttpResponse::Ok().json(RuleResponse::new(rule, device_name, &empty))
 }
 
 /// Get execution history for a rule
@@ -948,6 +964,17 @@ mod tests {
         let query: PaginationQuery = serde_json::from_str(json).unwrap();
         assert!(query.limit.is_none());
         assert!(query.offset.is_none());
+    }
+
+    #[test]
+    fn test_validate_only_home() {
+        let ok = |c| validate_rule_config("cheapest_hours", &c).is_ok();
+        assert!(ok(
+            serde_json::json!({"cheapest_hours": 4, "only_home": true})
+        ));
+        assert!(!ok(
+            serde_json::json!({"cheapest_hours": 4, "only_home": "yes"})
+        ));
     }
 
     #[test]

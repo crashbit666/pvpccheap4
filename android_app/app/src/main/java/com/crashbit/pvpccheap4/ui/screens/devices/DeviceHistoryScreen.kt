@@ -394,6 +394,7 @@ private fun stateColor(state: String): Color = when (state) {
     "planned" -> OnGreen.copy(alpha = 0.45f)
     "failed" -> MaterialTheme.colorScheme.error
     "done" -> MaterialTheme.colorScheme.tertiary
+    "away" -> MaterialTheme.colorScheme.secondary
     else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
 }
 
@@ -532,6 +533,7 @@ private fun StateLegend(hours: List<HistoryHour>) {
         "planned" to R.string.history_state_planned,
         "failed" to R.string.history_state_failed,
         "done" to R.string.history_state_done,
+        "away" to R.string.history_state_away,
         "off" to R.string.history_state_off
     ).filter { (s, _) -> hours.any { it.state == s } }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

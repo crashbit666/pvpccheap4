@@ -29,4 +29,5 @@
     <string name="main_error_prices">Couldn\'t load prices</string>
     <string name="main_error_prices_tomorrow">Couldn\'t load tomorrow\'s prices</string>
     <string name="main_error_cheapest_hours">Couldn\'t load the cheapest hours</string>
+    <string name="main_status_away">Nobody home</string>
 </resources>

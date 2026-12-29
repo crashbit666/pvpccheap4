@@ -6,7 +6,7 @@ use crate::{
         UpdateScheduledExecution,
     },
     schema::{automation_rules, devices, rule_executions, scheduled_executions, user_integrations},
-    services::tariff::Tariff,
+    services::{presence::EmptyHomes, tariff::Tariff},
 };
 use chrono::{NaiveDateTime, Timelike};
 use diesel::prelude::*;
@@ -32,6 +32,16 @@ pub struct ExecutionResult {
     pub price_at_execution: Option<f64>,
     pub device_state_before: Option<JsonValue>,
     pub device_state_after: Option<JsonValue>,
+}
+
+/// Rows that do not keep a device on: the hour was missed, or it is paused
+/// because nobody is at home
+const NOT_HOLDING: [&str; 2] = ["missed", "away"];
+
+/// Whether a paused rule still has to switch its device off, from its last
+/// order (action, success): it did not end in a successful switch-off
+fn needs_release(last: Option<&(String, bool)>) -> bool {
+    last.is_some_and(|(action, success)| !(action == "turn_off" && *success))
 }
 
 /// The automation engine that evaluates and executes rules
@@ -349,6 +359,10 @@ impl AutomationEngine {
             }
         };
 
+        // Rules paused because nobody is at home leave this hour as "away"
+        let empty = EmptyHomes::load(&mut conn);
+        self.pause_current_hour(&mut conn, &empty);
+
         // Get pending scheduled executions for current hour
         let pending_executions: Vec<(ScheduledExecution, AutomationRule)> =
             scheduled_executions::table
@@ -373,6 +387,7 @@ impl AutomationEngine {
             scheduled_executions::table
                 .inner_join(automation_rules::table)
                 .filter(scheduled_executions::scheduled_hour.eq(current_hour_start))
+                .filter(scheduled_executions::status.ne(ExecutionStatus::Away.as_str()))
                 .select((automation_rules::id, automation_rules::device_id))
                 .load::<(i32, i32)>(&mut conn)
                 .unwrap_or_default()
@@ -399,7 +414,8 @@ impl AutomationEngine {
         // For each rule not scheduled this hour, turn off the device (once per device)
         let mut turned_off_devices: Vec<i32> = Vec::new();
         for rule in rules_to_turn_off {
-            if turned_off_devices.contains(&rule.device_id) {
+            // Paused rules send nothing but the switch-off of `release_paused_rules`
+            if turned_off_devices.contains(&rule.device_id) || empty.pauses(&rule) {
                 continue;
             }
             // Check if this rule has any scheduled execution for today (to know if it's an automated rule)
@@ -563,7 +579,8 @@ impl AutomationEngine {
         };
 
         // Executions due now: retries whose time has come, and pending hours of
-        // the current hour (e.g. a rule created or enabled in the middle of it)
+        // the current hour (e.g. a rule created or enabled in the middle of it,
+        // or paused until somebody came back home)
         let current_hour = crate::time::current_hour();
         let retrying_executions: Vec<(ScheduledExecution, AutomationRule)> =
             scheduled_executions::table
@@ -574,12 +591,20 @@ impl AutomationEngine {
                         .eq(ExecutionStatus::Retrying.as_str())
                         .and(scheduled_executions::next_retry_at.le(now))
                         .or(scheduled_executions::status
-                            .eq(ExecutionStatus::Pending.as_str())
+                            .eq_any([
+                                ExecutionStatus::Pending.as_str(),
+                                ExecutionStatus::Away.as_str(),
+                            ])
                             .and(scheduled_executions::scheduled_hour.eq(current_hour))),
                 )
                 .select((ScheduledExecution::as_select(), AutomationRule::as_select()))
                 .load(&mut conn)
                 .unwrap_or_default();
+        let empty = EmptyHomes::load(&mut conn);
+        let retrying_executions: Vec<_> = retrying_executions
+            .into_iter()
+            .filter(|(s, rule)| s.scheduled_hour < current_hour || !empty.pauses(rule))
+            .collect();
 
         if !retrying_executions.is_empty() {
             info!("Found {} executions to retry", retrying_executions.len());
@@ -634,6 +659,7 @@ impl AutomationEngine {
                 .filter(scheduled_executions::status.eq_any([
                     ExecutionStatus::Pending.as_str(),
                     ExecutionStatus::Retrying.as_str(),
+                    ExecutionStatus::Away.as_str(),
                 ])),
         )
         .set(scheduled_executions::status.eq(ExecutionStatus::Executing.as_str()))
@@ -678,7 +704,7 @@ impl AutomationEngine {
             .filter(automation_rules::id.ne(rule.id))
             .filter(automation_rules::is_enabled.eq(true))
             .filter(scheduled_executions::scheduled_hour.eq(current_hour))
-            .filter(scheduled_executions::status.ne(ExecutionStatus::Missed.as_str()))
+            .filter(scheduled_executions::status.ne_all(NOT_HOLDING))
             .select(scheduled_executions::id)
             .first::<i32>(&mut conn)
             .is_ok();
@@ -702,6 +728,134 @@ impl AutomationEngine {
         Some(result)
     }
 
+    /// The rules paused because nobody is at home
+    fn paused_rules(conn: &mut PgConnection, empty: &EmptyHomes) -> Vec<AutomationRule> {
+        if empty.users().is_empty() {
+            return vec![];
+        }
+        automation_rules::table
+            .filter(automation_rules::is_enabled.eq(true))
+            .filter(automation_rules::user_id.eq_any(empty.users()))
+            .select(AutomationRule::as_select())
+            .load(conn)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|rule| empty.pauses(rule))
+            .collect()
+    }
+
+    /// Leaves the current hour of the paused rules as "away", also when it had
+    /// already switched the device on: if somebody comes back within the hour,
+    /// the per-minute job runs it (again).
+    fn pause_current_hour(
+        &self,
+        conn: &mut PgConnection,
+        empty: &EmptyHomes,
+    ) -> Vec<AutomationRule> {
+        let rules = Self::paused_rules(conn, empty);
+        let ids: Vec<i32> = rules.iter().map(|r| r.id).collect();
+        let paused = diesel::update(
+            scheduled_executions::table
+                .filter(scheduled_executions::rule_id.eq_any(&ids))
+                .filter(scheduled_executions::scheduled_hour.eq(crate::time::current_hour()))
+                .filter(
+                    scheduled_executions::status
+                        .eq_any([
+                            ExecutionStatus::Pending.as_str(),
+                            ExecutionStatus::Retrying.as_str(),
+                        ])
+                        .or(scheduled_executions::status
+                            .eq(ExecutionStatus::Executed.as_str())
+                            .and(
+                                scheduled_executions::expected_action
+                                    .eq(RuleAction::TurnOn.as_str()),
+                            )),
+                ),
+        )
+        .set((
+            scheduled_executions::status.eq(ExecutionStatus::Away.as_str()),
+            scheduled_executions::retry_count.eq(0),
+            scheduled_executions::next_retry_at.eq(None::<NaiveDateTime>),
+        ))
+        .execute(conn);
+        match paused {
+            Ok(n) if n > 0 => info!("Nobody at home: {} rules paused this hour", n),
+            Ok(_) => {}
+            Err(e) => error!("Failed to pause the rules of empty homes: {}", e),
+        }
+        rules
+    }
+
+    /// Everybody left home: switch off what the paused rules had on. Run every
+    /// minute; once a device is off, nothing else is sent until somebody is back.
+    pub async fn release_paused_rules(&self) -> Vec<ExecutionResult> {
+        const MAX_ATTEMPTS_PER_HOUR: i64 = 5;
+        let mut results = Vec::new();
+        let Ok(mut conn) = self.pool.get() else {
+            return results;
+        };
+        let current_hour = crate::time::current_hour();
+        let empty = EmptyHomes::load(&mut conn);
+
+        for rule in self.pause_current_hour(&mut conn, &empty) {
+            if rule.action != RuleAction::TurnOn.as_str() {
+                continue;
+            }
+            let last: Option<(String, bool)> = rule_executions::table
+                .filter(rule_executions::rule_id.eq(rule.id))
+                .order(rule_executions::executed_at.desc())
+                .select((rule_executions::action_taken, rule_executions::success))
+                .first(&mut conn)
+                .optional()
+                .unwrap_or(None);
+            if !needs_release(last.as_ref()) {
+                continue;
+            }
+            let failed_this_hour: i64 = rule_executions::table
+                .filter(rule_executions::rule_id.eq(rule.id))
+                .filter(rule_executions::executed_at.ge(current_hour))
+                .filter(rule_executions::action_taken.eq(RuleAction::TurnOff.as_str()))
+                .filter(rule_executions::success.eq(false))
+                .count()
+                .get_result(&mut conn)
+                .unwrap_or(0);
+            if failed_this_hour >= MAX_ATTEMPTS_PER_HOUR {
+                continue;
+            }
+            // Another rule that is not paused wants it on
+            let kept_on = scheduled_executions::table
+                .inner_join(automation_rules::table)
+                .filter(automation_rules::device_id.eq(rule.device_id))
+                .filter(automation_rules::is_enabled.eq(true))
+                .filter(scheduled_executions::scheduled_hour.eq(current_hour))
+                .filter(scheduled_executions::status.ne_all(NOT_HOLDING))
+                .select(AutomationRule::as_select())
+                .load(&mut conn)
+                .unwrap_or_default()
+                .iter()
+                .any(|other| !empty.pauses(other));
+            if kept_on {
+                continue;
+            }
+
+            info!(
+                "Nobody at home: rule {} paused, turning off device {}",
+                rule.id, rule.device_id
+            );
+            let evaluation = RuleEvaluation {
+                rule_id: rule.id,
+                should_trigger: true,
+                action: RuleAction::TurnOff,
+                reason: "Nobody at home - turn off".to_string(),
+            };
+            let current_price = self.get_current_price(&crate::time::now_naive(), rule.user_id);
+            let result = self.execute_rule(&rule, &evaluation, current_price).await;
+            self.log_execution(&result, &evaluation);
+            results.push(result);
+        }
+        results
+    }
+
     /// Retry the hourly inverse turn-off when it failed, up to 5 attempts per hour.
     async fn retry_failed_turn_offs(&self) -> Vec<ExecutionResult> {
         const MAX_ATTEMPTS: usize = 5;
@@ -710,6 +864,7 @@ impl AutomationEngine {
             return results;
         };
         let current_hour = crate::time::current_hour();
+        let empty = EmptyHomes::load(&mut conn);
 
         // Turn-offs logged this hour, newest first
         let attempts: Vec<(i32, bool)> = rule_executions::table
@@ -739,11 +894,14 @@ impl AutomationEngine {
             else {
                 continue;
             };
+            if empty.pauses(&rule) {
+                continue; // release_paused_rules takes care of it
+            }
             let scheduled_now = scheduled_executions::table
                 .inner_join(automation_rules::table)
                 .filter(automation_rules::device_id.eq(rule.device_id))
                 .filter(scheduled_executions::scheduled_hour.eq(current_hour))
-                .filter(scheduled_executions::status.ne(ExecutionStatus::Missed.as_str()))
+                .filter(scheduled_executions::status.ne_all(NOT_HOLDING))
                 .select(scheduled_executions::id)
                 .first::<i32>(&mut conn)
                 .is_ok();
@@ -794,6 +952,18 @@ mod tests {
     }
 
     #[test]
+    fn test_needs_release() {
+        let order = |action: &str, success| Some((action.to_string(), success));
+        assert!(needs_release(order("turn_on", true).as_ref()));
+        // It may have reached the plug even if the answer did not come back
+        assert!(needs_release(order("turn_on", false).as_ref()));
+        assert!(needs_release(order("turn_off", false).as_ref()));
+        // Already off (somebody may have switched it on by hand since)
+        assert!(!needs_release(order("turn_off", true).as_ref()));
+        assert!(!needs_release(None));
+    }
+
+    #[test]
     fn test_execution_result_struct() {
         let result = ExecutionResult {
             rule_id: 1,
@@ -805,5 +975,221 @@ mod tests {
         };
         assert!(result.success);
         assert_eq!(result.price_at_execution, Some(0.15));
+    }
+
+    use crate::{
+        integrations::{DeviceActionResult, DiscoveredDevice, SmartHomeProvider},
+        schema::{phones, users},
+    };
+    use std::sync::Mutex;
+
+    /// A plug that keeps the orders it gets; `broken` makes them fail
+    #[derive(Default)]
+    struct FakePlug {
+        orders: Mutex<Vec<&'static str>>,
+        broken: Mutex<bool>,
+    }
+
+    impl FakePlug {
+        fn order(&self, order: &'static str, is_on: bool) -> DeviceActionResult {
+            self.orders.lock().unwrap().push(order);
+            let success = !*self.broken.lock().unwrap();
+            DeviceActionResult {
+                success,
+                message: None,
+                new_state: success.then_some(DeviceState {
+                    is_on,
+                    brightness: None,
+                    temperature: None,
+                    power_consumption_watts: None,
+                }),
+            }
+        }
+
+        fn take(&self) -> Vec<&'static str> {
+            std::mem::take(&mut *self.orders.lock().unwrap())
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl SmartHomeProvider for FakePlug {
+        fn provider_name(&self) -> &'static str {
+            "fake"
+        }
+        fn display_name(&self) -> &'static str {
+            "Fake"
+        }
+        async fn login(&self, credentials: &JsonValue) -> Result<JsonValue, ProviderError> {
+            Ok(credentials.clone())
+        }
+        async fn list_devices(
+            &self,
+            _: &JsonValue,
+        ) -> Result<Vec<DiscoveredDevice>, ProviderError> {
+            Ok(vec![])
+        }
+        async fn get_device_state(
+            &self,
+            _: &JsonValue,
+            _: &str,
+        ) -> Result<DeviceState, ProviderError> {
+            Err(ProviderError::Timeout)
+        }
+        async fn turn_on(
+            &self,
+            _: &JsonValue,
+            _: &str,
+        ) -> Result<DeviceActionResult, ProviderError> {
+            Ok(self.order("on", true))
+        }
+        async fn turn_off(
+            &self,
+            _: &JsonValue,
+            _: &str,
+        ) -> Result<DeviceActionResult, ProviderError> {
+            Ok(self.order("off", false))
+        }
+    }
+
+    /// Everybody leaves and somebody comes back within the hour. Needs an
+    /// empty database: TEST_DATABASE_URL=... cargo test -- --ignored
+    #[actix_web::test]
+    #[ignore = "needs TEST_DATABASE_URL"]
+    async fn test_rules_pause_while_nobody_is_home() {
+        let pool = crate::db::init_pool(&std::env::var("TEST_DATABASE_URL").unwrap());
+        let mut conn = pool.get().unwrap();
+        diesel::delete(users::table).execute(&mut conn).unwrap();
+        let user: i32 = diesel::insert_into(users::table)
+            .values((
+                users::username.eq("home-test"),
+                users::password_hash.eq("x"),
+            ))
+            .returning(users::id)
+            .get_result(&mut conn)
+            .unwrap();
+        let integration: i32 = diesel::insert_into(user_integrations::table)
+            .values((
+                user_integrations::user_id.eq(user),
+                user_integrations::provider_name.eq("fake"),
+                user_integrations::credentials_json
+                    .eq(crate::services::credentials::encrypt(&json!({}))),
+            ))
+            .returning(user_integrations::id)
+            .get_result(&mut conn)
+            .unwrap();
+        let mut add_rule = |only_home: bool| -> (i32, i32) {
+            let device: i32 = diesel::insert_into(devices::table)
+                .values((
+                    devices::integration_id.eq(integration),
+                    devices::external_id.eq("plug"),
+                    devices::name.eq("Plug"),
+                    devices::device_type.eq("switch"),
+                ))
+                .returning(devices::id)
+                .get_result(&mut conn)
+                .unwrap();
+            let rule: i32 = diesel::insert_into(automation_rules::table)
+                .values((
+                    automation_rules::user_id.eq(user),
+                    automation_rules::device_id.eq(device),
+                    automation_rules::name.eq("Rule"),
+                    automation_rules::rule_type.eq("time_schedule"),
+                    automation_rules::action.eq("turn_on"),
+                    automation_rules::config.eq(json!({"only_home": only_home})),
+                ))
+                .returning(automation_rules::id)
+                .get_result(&mut conn)
+                .unwrap();
+            diesel::insert_into(scheduled_executions::table)
+                .values((
+                    scheduled_executions::rule_id.eq(rule),
+                    scheduled_executions::scheduled_hour.eq(crate::time::current_hour()),
+                    scheduled_executions::expected_action.eq("turn_on"),
+                    scheduled_executions::status.eq("pending"),
+                ))
+                .execute(&mut conn)
+                .unwrap();
+            (rule, device)
+        };
+        let (rule, device) = add_rule(true);
+
+        let status = |rule: i32| -> String {
+            scheduled_executions::table
+                .filter(scheduled_executions::rule_id.eq(rule))
+                .select(scheduled_executions::status)
+                .first(&mut pool.get().unwrap())
+                .unwrap()
+        };
+        let phone = |id: &str, at_home: bool| {
+            diesel::insert_into(phones::table)
+                .values((
+                    phones::user_id.eq(user),
+                    phones::installation_id.eq(id),
+                    phones::name.eq(id),
+                    phones::at_home.eq(at_home),
+                    phones::seen_at.eq(crate::time::now_naive()),
+                ))
+                .on_conflict((phones::user_id, phones::installation_id))
+                .do_update()
+                .set(phones::at_home.eq(at_home))
+                .execute(&mut pool.get().unwrap())
+                .unwrap();
+        };
+        let plug = Arc::new(FakePlug::default());
+        let mut registry = ProviderRegistry::new();
+        registry.register(plug.clone());
+        let engine = AutomationEngine::new(pool.clone(), Arc::new(registry));
+        // What the cron does every minute
+        let minute = async || {
+            engine.release_paused_rules().await;
+            engine.retry_failed_executions().await;
+        };
+
+        // No phones registered: the rule runs as always
+        engine.execute_current_hour().await;
+        assert_eq!(plug.take(), ["on"]);
+
+        // One of the two phones leaves: nothing changes
+        phone("a", false);
+        phone("b", true);
+        minute().await;
+        assert!(plug.take().is_empty());
+        assert_eq!(status(rule), "executed");
+
+        // The last one leaves: off, retried when it fails, and then silence
+        phone("b", false);
+        *plug.broken.lock().unwrap() = true;
+        minute().await;
+        assert_eq!(plug.take(), ["off"]);
+        assert_eq!(status(rule), "away");
+        *plug.broken.lock().unwrap() = false;
+        minute().await;
+        assert_eq!(plug.take(), ["off"]);
+        minute().await;
+        engine.execute_current_hour().await;
+        assert!(plug.take().is_empty());
+
+        // Somebody is back within the hour: on again
+        phone("a", true);
+        minute().await;
+        assert_eq!(plug.take(), ["on"]);
+        assert_eq!(status(rule), "executed");
+
+        // Another rule of the same device that does not need anybody keeps it on
+        let (other, other_device) = add_rule(false);
+        diesel::update(automation_rules::table.find(other))
+            .set(automation_rules::device_id.eq(device))
+            .execute(&mut pool.get().unwrap())
+            .unwrap();
+        assert_ne!(device, other_device);
+        minute().await;
+        assert_eq!(plug.take(), ["on"]);
+        phone("a", false);
+        minute().await;
+        assert!(plug.take().is_empty());
+        assert_eq!(
+            (status(rule).as_str(), status(other).as_str()),
+            ("away", "executed")
+        );
     }
 }

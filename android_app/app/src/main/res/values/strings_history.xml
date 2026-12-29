@@ -35,4 +35,5 @@
     <string name="history_state_failed">Failed</string>
     <string name="history_state_done">Already finished</string>
     <string name="history_state_off">Off</string>
+    <string name="history_state_away">Paused: nobody home</string>
 </resources>

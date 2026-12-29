@@ -40,6 +40,8 @@ pub enum HourState {
     Failed,
     /// Not switched on: the appliance had already finished
     Done,
+    /// Not switched on: nobody was at home
+    Away,
     Off,
 }
 
@@ -231,13 +233,15 @@ fn hour_state(slots: &[Slot], hour: NaiveDateTime) -> HourState {
             "pending" => HourState::Planned,
             "failed" | "missed" => HourState::Failed,
             "done" => HourState::Done,
+            "away" => HourState::Away,
             _ => continue,
         };
-        // On > Planned > Failed > Done
+        // On > Planned > Failed > Away > Done
         let rank = |s: HourState| match s {
-            HourState::On => 4,
-            HourState::Planned => 3,
-            HourState::Failed => 2,
+            HourState::On => 5,
+            HourState::Planned => 4,
+            HourState::Failed => 3,
+            HourState::Away => 2,
             HourState::Done => 1,
             HourState::Off => 0,
         };

@@ -97,4 +97,26 @@ class ModelsJsonTest {
         )
         assertFalse(status.single().healthy)
     }
+
+    @Test
+    fun presenceFromTheServer() {
+        val presence = json.decodeFromString<Presence>(
+            """{"phones": [{"installation_id": "0f8fad5b", "name": "Pixel", "at_home": false,
+                "seen_at": "2026-12-29T13:05:00.123"}], "nobody_home": true}"""
+        )
+        assertTrue(presence.nobodyHome)
+        assertFalse(presence.phones.single().atHome)
+    }
+
+    @Test
+    fun onlyHomeInTheRule() {
+        val rule = json.decodeFromString<Rule>(
+            """{"id": 14, "name": "Estufa", "device_id": 45, "rule_type": "cheapest_hours",
+                "config": {"cheapest_hours": 6, "only_home": true}, "paused": true}"""
+        )
+        assertEquals(true, rule.config.onlyHome)
+        assertTrue(rule.paused)
+        // Left out when it is off, as the other options
+        assertFalse("only_home" in json.encodeToString(RuleConfig(cheapestHours = 6)))
+    }
 }

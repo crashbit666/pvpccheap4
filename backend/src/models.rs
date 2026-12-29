@@ -266,6 +266,8 @@ pub enum ExecutionStatus {
     Missed,
     /// Not needed: the appliance had already finished (its power dropped)
     Done,
+    /// Paused: nobody was at home. Runs if somebody comes back within the hour
+    Away,
 }
 
 impl ExecutionStatus {
@@ -278,6 +280,7 @@ impl ExecutionStatus {
             ExecutionStatus::Retrying => "retrying",
             ExecutionStatus::Missed => "missed",
             ExecutionStatus::Done => "done",
+            ExecutionStatus::Away => "away",
         }
     }
 
@@ -290,6 +293,7 @@ impl ExecutionStatus {
             "retrying" => Some(ExecutionStatus::Retrying),
             "missed" => Some(ExecutionStatus::Missed),
             "done" => Some(ExecutionStatus::Done),
+            "away" => Some(ExecutionStatus::Away),
             _ => None,
         }
     }

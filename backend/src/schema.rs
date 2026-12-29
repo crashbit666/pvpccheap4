@@ -103,6 +103,17 @@ diesel::table! {
 }
 
 diesel::table! {
+    phones (id) {
+        id -> Int4,
+        user_id -> Int4,
+        installation_id -> Text,
+        name -> Text,
+        at_home -> Bool,
+        seen_at -> Timestamp,
+    }
+}
+
+diesel::table! {
     automation_rules (id) {
         id -> Int4,
         user_id -> Int4,
@@ -156,6 +167,7 @@ diesel::joinable!(schedules -> users (user_id));
 diesel::joinable!(user_integrations -> users (user_id));
 diesel::joinable!(user_tokens -> users (user_id));
 diesel::joinable!(subscriptions -> users (user_id));
+diesel::joinable!(phones -> users (user_id));
 diesel::joinable!(automation_rules -> users (user_id));
 diesel::joinable!(automation_rules -> devices (device_id));
 diesel::joinable!(rule_executions -> automation_rules (rule_id));

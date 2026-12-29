@@ -8,6 +8,7 @@ pub mod devices;
 pub mod history;
 pub mod integrations;
 pub mod legal;
+pub mod presence;
 pub mod prices;
 pub mod rules;
 pub mod savings;
@@ -44,6 +45,15 @@ pub fn config(cfg: &mut web::ServiceConfig) {
 
     // Failed device actions (protected)
     cfg.service(web::scope("/api/alerts").service(alerts::list_alerts));
+
+    // Phones that tell whether somebody is at home (protected)
+    cfg.service(
+        web::scope("/api/presence")
+            .service(presence::get_presence)
+            .service(presence::register_phone)
+            .service(presence::report_phone)
+            .service(presence::delete_phone),
+    );
 
     // What the rules saved (protected)
     cfg.service(web::scope("/api/savings").service(savings::get_savings));

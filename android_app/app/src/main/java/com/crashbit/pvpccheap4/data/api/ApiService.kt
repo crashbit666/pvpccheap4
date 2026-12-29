@@ -19,8 +19,11 @@ import com.crashbit.pvpccheap4.data.model.DraftRuleRequest
 import com.crashbit.pvpccheap4.data.model.RuleDraft
 import com.crashbit.pvpccheap4.data.model.Integration
 import com.crashbit.pvpccheap4.data.model.LoginRequest
+import com.crashbit.pvpccheap4.data.model.PhoneStateRequest
+import com.crashbit.pvpccheap4.data.model.Presence
 import com.crashbit.pvpccheap4.data.model.PriceData
 import com.crashbit.pvpccheap4.data.model.ProviderStatus
+import com.crashbit.pvpccheap4.data.model.RegisterPhoneRequest
 import com.crashbit.pvpccheap4.data.model.RegisterRequest
 import com.crashbit.pvpccheap4.data.model.Rule
 import com.crashbit.pvpccheap4.data.model.Savings
@@ -34,6 +37,7 @@ import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.HTTP
+import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
@@ -60,6 +64,24 @@ interface ApiService {
     // Device actions that failed after the retries
     @GET("api/alerts")
     suspend fun getAlerts(@Query("since") since: String? = null): Response<List<Alert>>
+
+    // Phones that tell whether somebody is at home
+    @GET("api/presence")
+    suspend fun getPresence(): Response<Presence>
+
+    @PUT("api/presence/phones/{id}")
+    suspend fun registerPhone(@Path("id") installationId: String, @Body request: RegisterPhoneRequest): Response<Unit>
+
+    /** 404 when the phone was removed from another one */
+    @POST("api/presence/phones/{id}/state")
+    suspend fun reportPhone(@Path("id") installationId: String, @Body request: PhoneStateRequest): Response<Unit>
+
+    /** [authorization] only when the session was just closed; otherwise the interceptor adds it */
+    @DELETE("api/presence/phones/{id}")
+    suspend fun deletePhone(
+        @Path("id") installationId: String,
+        @Header("Authorization") authorization: String? = null
+    ): Response<Unit>
 
     // Prices endpoints
     @GET("api/prices")

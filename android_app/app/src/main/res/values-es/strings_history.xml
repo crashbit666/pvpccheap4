@@ -36,4 +36,5 @@
     <string name="history_state_failed">Ha fallado</string>
     <string name="history_state_done">Ya había terminado</string>
     <string name="history_state_off">Apagado</string>
+    <string name="history_state_away">En pausa: nadie en casa</string>
 </resources>

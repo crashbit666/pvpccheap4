@@ -1,0 +1,236 @@
+package com.crashbit.pvpccheap4.ui.screens.account
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.viewModelScope
+import com.crashbit.pvpccheap4.R
+import com.crashbit.pvpccheap4.data.model.Phone
+import com.crashbit.pvpccheap4.data.model.Presence
+import com.crashbit.pvpccheap4.data.repository.Result
+import com.crashbit.pvpccheap4.presence.HomePresence
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+data class PresenceUiState(
+    val presence: Presence? = null,
+    val isWorking: Boolean = false,
+    val message: String? = null
+)
+
+@HiltViewModel
+class PresenceViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val homePresence: HomePresence
+) : ViewModel() {
+    private val _uiState = MutableStateFlow(PresenceUiState())
+    val uiState: StateFlow<PresenceUiState> = _uiState.asStateFlow()
+    val home = homePresence.home
+
+    fun load() {
+        viewModelScope.launch { reload() }
+    }
+
+    private suspend fun reload() {
+        (homePresence.getPresence() as? Result.Success)?.let {
+            _uiState.value = _uiState.value.copy(presence = it.data)
+        }
+    }
+
+    private fun run(success: Int, action: suspend () -> Result<Unit>) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isWorking = true)
+            val message = when (val result = action()) {
+                is Result.Error -> result.message
+                else -> context.getString(success)
+            }
+            reload()
+            _uiState.value = _uiState.value.copy(isWorking = false, message = message)
+        }
+    }
+
+    fun enable() = run(R.string.presence_enabled) { homePresence.enable() }
+
+    fun remove(phone: Phone) = run(R.string.presence_removed) { homePresence.remove(phone.installationId) }
+
+    fun consumeMessage() {
+        _uiState.value = _uiState.value.copy(message = null)
+    }
+}
+
+/** The phones that tell whether somebody is at home, and the button to add this one */
+@Composable
+fun PresenceCard(onMessage: suspend (String) -> Unit, viewModel: PresenceViewModel = hiltViewModel()) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val home by viewModel.home.collectAsStateWithLifecycle(initialValue = null)
+    val context = LocalContext.current
+    var showDisclosure by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) { viewModel.load() }
+    }
+    LaunchedEffect(uiState.message) {
+        uiState.message?.let {
+            viewModel.consumeMessage()
+            onMessage(it)
+        }
+    }
+
+    // Android asks in two steps: first the precise location, then "Allow all the time"
+    val backgroundLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        if (HomePresence.hasPermissions(context)) viewModel.enable() else showSettings = true
+    }
+    val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (HomePresence.hasPreciseLocation(context)) {
+            backgroundLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        } else {
+            showSettings = true
+        }
+    }
+
+    val phones = uiState.presence?.phones.orEmpty()
+    SettingsCard(
+        title = stringResource(R.string.presence_title),
+        text = stringResource(
+            when {
+                phones.isEmpty() -> R.string.presence_text_empty
+                uiState.presence?.nobodyHome == true -> R.string.presence_text_away
+                else -> R.string.presence_text_home
+            }
+        )
+    ) {
+        phones.forEach { phone ->
+            PhoneRow(
+                phone = phone,
+                isThisPhone = phone.installationId == home?.installationId,
+                enabled = !uiState.isWorking,
+                onRemove = { viewModel.remove(phone) }
+            )
+        }
+        if (uiState.isWorking) {
+            CircularProgressIndicator(Modifier.size(24.dp))
+        } else if (uiState.presence != null && phones.none { it.installationId == home?.installationId }) {
+            OutlinedButton(onClick = {
+                if (HomePresence.hasPermissions(context)) viewModel.enable() else showDisclosure = true
+            }) { Text(stringResource(R.string.presence_add)) }
+            Text(
+                stringResource(R.string.presence_add_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+
+    // Google Play wants this said, in the app, before Android asks for the permission
+    if (showDisclosure) {
+        AlertDialog(
+            onDismissRequest = { showDisclosure = false },
+            title = { Text(stringResource(R.string.presence_disclosure_title)) },
+            text = {
+                Text(
+                    stringResource(R.string.presence_disclosure_text),
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDisclosure = false
+                    locationLauncher.launch(
+                        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+                    )
+                }) { Text(stringResource(R.string.presence_disclosure_accept)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDisclosure = false }) { Text(stringResource(R.string.presence_disclosure_decline)) }
+            }
+        )
+    }
+
+    if (showSettings) {
+        AlertDialog(
+            onDismissRequest = { showSettings = false },
+            title = { Text(stringResource(R.string.presence_settings_title)) },
+            text = { Text(stringResource(R.string.presence_settings_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showSettings = false
+                    context.startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                    )
+                }) { Text(stringResource(R.string.presence_settings_open)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSettings = false }) { Text(stringResource(R.string.account_cancel)) }
+            }
+        )
+    }
+}
+
+@Composable
+private fun PhoneRow(phone: Phone, isThisPhone: Boolean, enabled: Boolean, onRemove: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                if (isThisPhone) stringResource(R.string.presence_this_phone, phone.name) else phone.name,
+                style = MaterialTheme.typography.bodyLarge
+            )
+            // "2026-12-29T13:05:00.123" → "29/12 13:05"
+            val date = phone.seenAt.substringBefore('T').split('-').drop(1).reversed().joinToString("/")
+            val time = phone.seenAt.substringAfter('T').take(5)
+            Text(
+                stringResource(if (phone.atHome) R.string.presence_phone_home else R.string.presence_phone_away, "$date $time"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        IconButton(onClick = onRemove, enabled = enabled) {
+            Icon(
+                painterResource(R.drawable.ic_delete),
+                contentDescription = stringResource(R.string.presence_remove, phone.name),
+                tint = MaterialTheme.colorScheme.error
+            )
+        }
+    }
+}
