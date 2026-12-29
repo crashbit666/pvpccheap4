@@ -3,7 +3,7 @@
     <string name="presence_title">Alguien en casa</string>
     <string name="presence_text_empty">Añade los móviles de la gente de casa y elige, en cada regla, si solo debe funcionar cuando hay alguien. Cuando todos estén fuera, la regla apaga el aparato y queda en pausa.</string>
     <string name="presence_text_home">Hay alguien en casa: las reglas funcionan como siempre.</string>
-    <string name="presence_text_away">No hay nadie en casa: las reglas que necesitan a alguien están en pausa.</string>
+    <string name="presence_text_away">No hay nadie en casa: cada regla que depende de ello queda en pausa enseguida o al cabo de las horas que hayas elegido.</string>
     <string name="presence_add">Añadir este móvil</string>
     <string name="presence_add_hint">Hazlo cuando estés en casa: la casa será donde está ahora el móvil.</string>
     <string name="presence_this_phone">%1$s (este móvil)</string>

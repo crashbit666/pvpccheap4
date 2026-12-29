@@ -8,7 +8,7 @@ use crate::{
         auth::Claims,
         automation_engine::AutomationEngine,
         premium,
-        presence::EmptyHomes,
+        presence::{EmptyHomes, MAX_AWAY_HOURS},
         rule_assistant::{self, AssistantError, DailyLimit, DeviceInfo, Draft},
         schedule_computation::{ScheduleComputationService, parse_time_of_day, window_specs},
     },
@@ -63,6 +63,17 @@ fn validate_rule_config(rule_type: &str, config: &JsonValue) -> Result<(), Strin
         && !only_home.is_boolean()
     {
         return Err("only_home must be true or false".to_string());
+    }
+    // How long nobody has to be at home before the rule pauses
+    if let Some(hours) = config.get("away_hours")
+        && !hours
+            .as_i64()
+            .is_some_and(|h| (0..=MAX_AWAY_HOURS).contains(&h))
+    {
+        return Err(format!(
+            "away_hours must be an integer between 0 and {}",
+            MAX_AWAY_HOURS
+        ));
     }
 
     // A one-off rule; "once_date" is set by the server when it is armed
@@ -968,6 +979,7 @@ mod tests {
 
     #[test]
     fn test_validate_only_home() {
+        use serde_json::json;
         let ok = |c| validate_rule_config("cheapest_hours", &c).is_ok();
         assert!(ok(
             serde_json::json!({"cheapest_hours": 4, "only_home": true})
@@ -975,6 +987,14 @@ mod tests {
         assert!(!ok(
             serde_json::json!({"cheapest_hours": 4, "only_home": "yes"})
         ));
+        assert!(ok(
+            serde_json::json!({"cheapest_hours": 4, "only_home": true, "away_hours": 24})
+        ));
+        for hours in [json!(-1), json!(169), json!("24"), json!(1.5)] {
+            assert!(!ok(
+                serde_json::json!({"cheapest_hours": 4, "only_home": true, "away_hours": hours})
+            ));
+        }
     }
 
     #[test]

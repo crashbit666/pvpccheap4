@@ -262,7 +262,11 @@ private fun getRuleConfigSummary(rule: Rule): String? {
         else -> stringResource(R.string.rules_card_once)
     }
     val stop = if (config.stopWhenDone == true) stringResource(R.string.rules_card_stop) else null
-    val home = if (config.onlyHome == true) stringResource(R.string.rules_card_only_home) else null
+    val home = when {
+        config.onlyHome != true -> null
+        (config.awayHours ?: 0) > 0 -> stringResource(R.string.rules_card_away_hours, config.awayHours ?: 0)
+        else -> stringResource(R.string.rules_card_only_home)
+    }
     return listOfNotNull(getRuleScheduleSummary(rule), once, stop, home).joinToString(" · ").ifEmpty { null }
 }
 

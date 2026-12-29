@@ -730,12 +730,13 @@ impl AutomationEngine {
 
     /// The rules paused because nobody is at home
     fn paused_rules(conn: &mut PgConnection, empty: &EmptyHomes) -> Vec<AutomationRule> {
-        if empty.users().is_empty() {
+        let users = empty.users();
+        if users.is_empty() {
             return vec![];
         }
         automation_rules::table
             .filter(automation_rules::is_enabled.eq(true))
-            .filter(automation_rules::user_id.eq_any(empty.users()))
+            .filter(automation_rules::user_id.eq_any(users))
             .select(AutomationRule::as_select())
             .load(conn)
             .unwrap_or_default()
@@ -1121,6 +1122,7 @@ mod tests {
                 .unwrap()
         };
         let phone = |id: &str, at_home: bool| {
+            let away_since = (!at_home).then(crate::time::now_naive);
             diesel::insert_into(phones::table)
                 .values((
                     phones::user_id.eq(user),
@@ -1128,10 +1130,14 @@ mod tests {
                     phones::name.eq(id),
                     phones::at_home.eq(at_home),
                     phones::seen_at.eq(crate::time::now_naive()),
+                    phones::away_since.eq(away_since),
                 ))
                 .on_conflict((phones::user_id, phones::installation_id))
                 .do_update()
-                .set(phones::at_home.eq(at_home))
+                .set((
+                    phones::at_home.eq(at_home),
+                    phones::away_since.eq(away_since),
+                ))
                 .execute(&mut pool.get().unwrap())
                 .unwrap();
         };
@@ -1174,6 +1180,30 @@ mod tests {
         minute().await;
         assert_eq!(plug.take(), ["on"]);
         assert_eq!(status(rule), "executed");
+
+        // A rule that waits 24 h goes on when they leave, and stops the next day
+        let away_hours = |hours: i64| {
+            diesel::update(automation_rules::table.find(rule))
+                .set(automation_rules::config.eq(json!({"only_home": true, "away_hours": hours})))
+                .execute(&mut pool.get().unwrap())
+                .unwrap();
+        };
+        away_hours(24);
+        phone("a", false);
+        minute().await;
+        assert!(plug.take().is_empty());
+        assert_eq!(status(rule), "executed");
+        diesel::update(phones::table)
+            .set(phones::away_since.eq(crate::time::now_naive() - chrono::Duration::hours(25)))
+            .execute(&mut pool.get().unwrap())
+            .unwrap();
+        minute().await;
+        assert_eq!(plug.take(), ["off"]);
+        assert_eq!(status(rule), "away");
+        away_hours(0);
+        phone("a", true);
+        minute().await;
+        assert_eq!(plug.take(), ["on"]);
 
         // Another rule of the same device that does not need anybody keeps it on
         let (other, other_device) = add_rule(false);

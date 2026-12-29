@@ -112,9 +112,10 @@ class ModelsJsonTest {
     fun onlyHomeInTheRule() {
         val rule = json.decodeFromString<Rule>(
             """{"id": 14, "name": "Estufa", "device_id": 45, "rule_type": "cheapest_hours",
-                "config": {"cheapest_hours": 6, "only_home": true}, "paused": true}"""
+                "config": {"cheapest_hours": 6, "only_home": true, "away_hours": 24}, "paused": true}"""
         )
         assertEquals(true, rule.config.onlyHome)
+        assertEquals(24, rule.config.awayHours)
         assertTrue(rule.paused)
         // Left out when it is off, as the other options
         assertFalse("only_home" in json.encodeToString(RuleConfig(cheapestHours = 6)))

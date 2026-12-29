@@ -108,10 +108,12 @@ pub async fn register_phone(
     if others >= MAX_PHONES {
         return HttpResponse::Conflict().body(format!("At most {} phones", MAX_PHONES));
     }
+    let now = crate::time::now_naive();
     let state = (
         phones::name.eq(&name),
         phones::at_home.eq(body.at_home),
-        phones::seen_at.eq(crate::time::now_naive()),
+        phones::seen_at.eq(now),
+        phones::away_since.eq((!body.at_home).then_some(now)),
     );
     match diesel::insert_into(phones::table)
         .values((
@@ -145,16 +147,27 @@ pub async fn report_phone(
     let Ok(mut conn) = pool.get() else {
         return HttpResponse::InternalServerError().body("Database connection error");
     };
-    match diesel::update(
-        phones::table
-            .filter(phones::user_id.eq(user_id))
-            .filter(phones::installation_id.eq(path.into_inner())),
-    )
-    .set((
-        phones::at_home.eq(body.at_home),
-        phones::seen_at.eq(crate::time::now_naive()),
-    ))
-    .execute(&mut conn)
+    let id = path.into_inner();
+    let now = crate::time::now_naive();
+    let phone = phones::table
+        .filter(phones::user_id.eq(user_id))
+        .filter(phones::installation_id.eq(&id));
+    // "Still away" keeps the time it left
+    let since = if body.at_home {
+        diesel::update(phone)
+            .set(phones::away_since.eq(None::<NaiveDateTime>))
+            .execute(&mut conn)
+    } else {
+        diesel::update(phone.filter(phones::away_since.is_null()))
+            .set(phones::away_since.eq(now))
+            .execute(&mut conn)
+    };
+    if since.is_err() {
+        return HttpResponse::InternalServerError().body("Error saving phone");
+    }
+    match diesel::update(phone)
+        .set((phones::at_home.eq(body.at_home), phones::seen_at.eq(now)))
+        .execute(&mut conn)
     {
         Ok(0) => HttpResponse::NotFound().body("Phone not registered"),
         Ok(_) => HttpResponse::NoContent().finish(),

@@ -93,7 +93,7 @@ Rule types (rule_type), all repeated every day:
 - "time_schedule": on during fixed config.windows, whatever the price.
 config.once = true makes it a one-off: it applies to the next window only and then disables itself. Use it when the user says so ("only tonight", "just tomorrow", "this time"); otherwise the rule repeats every day.
 config.stop_when_done = true switches the plug off when the appliance finishes (its power drops); only for devices with measures_power true, and never for heaters or anything with a thermostat. Use it when the user says so ("turn it off when it is charged").
-config.only_home = true pauses the rule while nobody is at home; use it only when the user says so ("only if somebody is at home").
+config.only_home = true pauses the rule while nobody is at home; use it only when the user says so ("only if somebody is at home"). With it, config.away_hours is how many hours nobody has to be at home before it pauses: 0 (default) at once, 24 to pause only during holidays or trips ("always, except when I am on holiday").
 action is always "turn_on": the rules switch the device on in those hours and off in the rest. If the user wants something else, ask a question saying what the app can do.
 
 The user's devices (pick device_id from this list only): {devices}
@@ -136,6 +136,7 @@ fn tool_schema() -> Value {
                         "goal": {"type": "string", "enum": ["deadline"]},
                         "stop_when_done": {"type": "boolean"},
                         "only_home": {"type": "boolean"},
+                        "away_hours": {"type": "integer", "minimum": 0, "maximum": 168},
                         "once": {"type": "boolean"}
                     }
                 },

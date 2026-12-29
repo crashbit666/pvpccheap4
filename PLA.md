@@ -87,6 +87,8 @@ fet i afegeix la data.
       Quan tots són fora, el cron apaga en un minut el que la regla tenia
       encès i la deixa en pausa (estat `away`); si algú torna dins la mateixa
       hora, la reprèn. Sense mòbils afegits, la regla funciona sempre.
+      Cada regla tria si es pausa de seguida o quan fa 12, 24 o 48 h que no hi
+      ha ningú (`away_hours`): la caldera només s'atura per vacances.
       *Codi fet 29/12/2026 (app 1.5).* Falta: desplegar, provar-ho amb el mòbil
       i, a Google Play, la declaració d'ubicació en segon pla (amb vídeo) i la
       secció de seguretat de les dades.

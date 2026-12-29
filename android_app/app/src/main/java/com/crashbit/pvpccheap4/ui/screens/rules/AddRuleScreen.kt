@@ -8,7 +8,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.annotation.StringRes
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +34,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -313,6 +316,36 @@ private fun formatMinutes(minutes: Int): String = when {
     else -> "${minutes / 60} h ${minutes % 60} min"
 }
 
+/** How long nobody has to be at home before the rule pauses */
+@Composable
+private fun AwayHoursPicker(hours: Int, onChange: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(stringResource(R.string.rules_away_title), style = MaterialTheme.typography.bodyMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Also the value of a rule written in plain words
+            (listOf(0, 12, 24, 48) + hours).distinct().sorted().forEach { option ->
+                FilterChip(
+                    selected = option == hours,
+                    onClick = { onChange(option) },
+                    label = {
+                        Text(
+                            if (option == 0) stringResource(R.string.rules_away_now)
+                            else stringResource(R.string.rules_away_hours, option)
+                        )
+                    }
+                )
+            }
+        }
+        Text(
+            if (hours == 0) stringResource(R.string.rules_away_now_info)
+            else stringResource(R.string.rules_away_hours_info, hours),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
 /** What the plug learnt about the hours the appliance needs, with a button to use them */
 @Composable
 private fun UsageHint(usage: DeviceUsage, hours: Int, max: Int, onApply: (Int) -> Unit) {
@@ -410,6 +443,7 @@ fun AddRuleScreen(
     var stopWhenDone by remember { mutableStateOf(false) }
     var once by remember { mutableStateOf(false) }
     var onlyHome by remember { mutableStateOf(false) }
+    var awayHours by remember { mutableIntStateOf(0) }
     // Only plugs that measure their power can tell when the appliance finished
     val canStopWhenDone = selectedDevice?.measuresPower == true && selectedRuleType != RuleType.MANUAL
     var pickingDeadline by remember { mutableStateOf<Boolean?>(null) } // true = ready time, false = start
@@ -473,6 +507,7 @@ fun AddRuleScreen(
         stopWhenDone = config.stopWhenDone == true
         once = config.once == true
         onlyHome = config.onlyHome == true
+        awayHours = config.awayHours ?: 0
         when (selectedRuleType) {
             RuleType.CHEAPEST_HOURS -> {
                 config.cheapestHours?.let { cheapestHours = it }
@@ -911,6 +946,7 @@ fun AddRuleScreen(
                     }
                     Switch(checked = onlyHome, onCheckedChange = { onlyHome = it })
                 }
+                if (onlyHome) AwayHoursPicker(awayHours, onChange = { awayHours = it })
             }
 
             if (canStopWhenDone) {
@@ -977,7 +1013,8 @@ fun AddRuleScreen(
                             config = config.copy(
                                 stopWhenDone = if (canStopWhenDone && stopWhenDone) true else null,
                                 once = if (once && selectedRuleType != RuleType.MANUAL) true else null,
-                                onlyHome = if (onlyHome && selectedRuleType != RuleType.MANUAL) true else null
+                                onlyHome = if (onlyHome && selectedRuleType != RuleType.MANUAL) true else null,
+                                awayHours = awayHours.takeIf { onlyHome && it > 0 && selectedRuleType != RuleType.MANUAL }
                             ),
                             isEnabled = true
                         )

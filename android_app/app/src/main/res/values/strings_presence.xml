@@ -3,7 +3,7 @@
     <string name="presence_title">Somebody at home</string>
     <string name="presence_text_empty">Add the phones of the people at home and choose, in each rule, whether it should only run when somebody is there. When all of them are away, the rule turns the device off and pauses.</string>
     <string name="presence_text_home">Somebody is at home: the rules run as usual.</string>
-    <string name="presence_text_away">Nobody is at home: the rules that need somebody are paused.</string>
+    <string name="presence_text_away">Nobody is at home: each rule that depends on it pauses at once or after the hours you chose.</string>
     <string name="presence_add">Add this phone</string>
     <string name="presence_add_hint">Do it while you are at home: home will be where the phone is now.</string>
     <string name="presence_this_phone">%1$s (this phone)</string>

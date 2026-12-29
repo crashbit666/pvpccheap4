@@ -130,8 +130,14 @@
     <string name="rules_help_stop_text">The plug measures how much power the appliance uses. When it drops close to zero for 10 minutes (the scooter is charged, the water heater is hot), it turns off and won\'t turn on again until the next window.\n\nGood for chargers, water heaters, washing machines or dishwashers.\n\nDon\'t turn it on for appliances with a thermostat that stop and start by themselves, like a heater or a radiator: they would be switched off the first time they paused.\n\nOnly shown for plugs that measure consumption.</string>
     <string name="rules_help_schedule_text">The device turns on every day during the windows you choose, even if the price is high, and turns off at the end time.\n\n• Tap the start or end time to change it.\n• If the end is before the start (for example from 22:00 to 06:00), the window runs overnight.\n• You can add several windows, for example in the morning and in the evening.</string>
     <string name="rules_only_home_title">Only if somebody is at home</string>
-    <string name="rules_only_home_info">When all the phones added in Account are away, it turns off and pauses.</string>
-    <string name="rules_help_only_home_text">When the last phone leaves home, the device is turned off if this rule had it on, and the rule pauses. When somebody comes back, it carries on with the hours that are left.\n\n• Add the phones in Account › Somebody at home. With none added, the rule always runs.\n• Android may take a few minutes to notice that you left or arrived.\n• A phone that is off or has no connection counts as where it last was.\n• People at home without a phone added don\'t count: if they stay, don\'t use this option.</string>
+    <string name="rules_only_home_info">When all the phones added in Account are away, it turns off and pauses, at once or after some hours.</string>
+    <string name="rules_help_only_home_text">When the last phone leaves home, the device is turned off if this rule had it on, and the rule pauses. When somebody comes back, it carries on with the hours that are left.\n\n• Add the phones in Account › Somebody at home. With none added, the rule always runs.\n• You can make it wait: with “After 24 h away”, a day out changes nothing and it only pauses during holidays or trips. It resumes when somebody gets home, not before.\n• Android may take a few minutes to notice that you left or arrived.\n• A phone that is off or has no connection counts as where it last was.\n• People at home without a phone added don\'t count: if they stay, don\'t use this option.</string>
     <string name="rules_card_only_home">only if somebody is at home</string>
     <string name="rules_card_paused">Paused: nobody is at home</string>
+    <string name="rules_away_title">Pause it</string>
+    <string name="rules_away_now">At once</string>
+    <string name="rules_away_hours">After %1$d h away</string>
+    <string name="rules_away_now_info">It turns off as soon as the last phone leaves home. Good for heaters.</string>
+    <string name="rules_away_hours_info">For the first %1$d h with nobody at home it runs as usual; then it pauses until somebody comes back. Good for the water heater: it only stops when you are on holiday.</string>
+    <string name="rules_card_away_hours">pauses after %1$d h with nobody at home</string>
 </resources>

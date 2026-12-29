@@ -314,6 +314,9 @@ data class RuleConfig(
     /** Paused while all the registered phones are away */
     @SerialName("only_home")
     val onlyHome: Boolean? = null,
+    /** With [onlyHome]: hours nobody has to be at home before it pauses; null, at once */
+    @SerialName("away_hours")
+    val awayHours: Int? = null,
     /** One-off: only the next window, then the rule disables itself */
     val once: Boolean? = null,
     /** The date of that window ("YYYY-MM-DD"), set by the server */

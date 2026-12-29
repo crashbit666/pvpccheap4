@@ -110,6 +110,7 @@ diesel::table! {
         name -> Text,
         at_home -> Bool,
         seen_at -> Timestamp,
+        away_since -> Nullable<Timestamp>,
     }
 }
 
