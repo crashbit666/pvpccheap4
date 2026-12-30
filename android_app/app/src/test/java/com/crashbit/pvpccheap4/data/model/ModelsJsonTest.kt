@@ -106,6 +106,13 @@ class ModelsJsonTest {
         )
         assertTrue(presence.nobodyHome)
         assertFalse(presence.phones.single().atHome)
+        assertFalse(presence.phones.single().silent)
+
+        val silent = json.decodeFromString<Presence>(
+            """{"phones": [{"installation_id": "0f8fad5b", "name": "Pixel", "at_home": true,
+                "seen_at": "2026-12-29T13:05:00", "silent": true}], "nobody_home": false}"""
+        )
+        assertTrue(silent.phones.single().silent)
     }
 
     @Test

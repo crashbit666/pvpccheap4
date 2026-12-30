@@ -44,6 +44,7 @@ import com.crashbit.pvpccheap4.data.model.Phone
 import com.crashbit.pvpccheap4.data.model.Presence
 import com.crashbit.pvpccheap4.data.repository.Result
 import com.crashbit.pvpccheap4.presence.HomePresence
+import com.crashbit.pvpccheap4.presence.SleepRisk
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -54,6 +55,7 @@ import javax.inject.Inject
 
 data class PresenceUiState(
     val presence: Presence? = null,
+    val sleepRisk: SleepRisk? = null,
     val isWorking: Boolean = false,
     val message: String? = null
 )
@@ -67,7 +69,9 @@ class PresenceViewModel @Inject constructor(
     val uiState: StateFlow<PresenceUiState> = _uiState.asStateFlow()
     val home = homePresence.home
 
+    /** Also when coming back from the settings */
     fun load() {
+        _uiState.value = _uiState.value.copy(sleepRisk = HomePresence.sleepRisk(context))
         viewModelScope.launch { reload() }
     }
 
@@ -149,6 +153,10 @@ fun PresenceCard(onMessage: suspend (String) -> Unit, viewModel: PresenceViewMod
                 onRemove = { viewModel.remove(phone) }
             )
         }
+        val risk = uiState.sleepRisk
+        if (risk != null && phones.any { it.installationId == home?.installationId }) {
+            SleepWarning(risk, onOpenSettings = { openAppSettings(context) })
+        }
         if (uiState.isWorking) {
             CircularProgressIndicator(Modifier.size(24.dp))
         } else if (uiState.presence != null && phones.none { it.installationId == home?.installationId }) {
@@ -196,9 +204,7 @@ fun PresenceCard(onMessage: suspend (String) -> Unit, viewModel: PresenceViewMod
             confirmButton = {
                 TextButton(onClick = {
                     showSettings = false
-                    context.startActivity(
-                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
-                    )
+                    openAppSettings(context)
                 }) { Text(stringResource(R.string.presence_settings_open)) }
             },
             dismissButton = {
@@ -206,6 +212,26 @@ fun PresenceCard(onMessage: suspend (String) -> Unit, viewModel: PresenceViewMod
             }
         )
     }
+}
+
+private fun openAppSettings(context: Context) = context.startActivity(
+    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+)
+
+/** Android could stop this phone from reporting: what to change, and where */
+@Composable
+private fun SleepWarning(risk: SleepRisk, onOpenSettings: () -> Unit) {
+    Text(
+        stringResource(
+            when (risk) {
+                SleepRisk.BATTERY -> R.string.presence_sleep_battery
+                SleepRisk.UNUSED -> R.string.presence_sleep_unused
+            }
+        ),
+        style = MaterialTheme.typography.bodyMedium,
+        color = if (risk == SleepRisk.BATTERY) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    OutlinedButton(onClick = onOpenSettings) { Text(stringResource(R.string.presence_settings_open)) }
 }
 
 @Composable
@@ -224,6 +250,13 @@ private fun PhoneRow(phone: Phone, isThisPhone: Boolean, enabled: Boolean, onRem
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (phone.silent) {
+                Text(
+                    stringResource(R.string.presence_phone_silent),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
         }
         IconButton(onClick = onRemove, enabled = enabled) {
             Icon(

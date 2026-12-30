@@ -92,6 +92,9 @@ fet i afegeix la data.
       *Codi fet 29/12/2026 (app 1.5).* Falta: desplegar, provar-ho amb el mòbil
       i, a Google Play, la declaració d'ubicació en segon pla (amb vídeo) i la
       secció de seguretat de les dades.
+      *App 1.6 (30/12/2026):* Compte avisa si Android restringeix la bateria
+      de l'app o la pot adormir per falta d'ús, i si un mòbil fa 24 h que no
+      dona senyals (`silent`).
 - [x] **Gràfics per dispositiu**: botó de gràfics a cada dispositiu; per a
       cada dia (enrere fins a 400 dies, endavant fins a demà) mostra el
       resum (hores enceses, kWh, cost, preu mitjà pagat respecte del dia,

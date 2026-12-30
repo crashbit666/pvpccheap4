@@ -3,12 +3,14 @@
 
 use crate::{db::DbPool, schema::phones, services::auth::Claims};
 use actix_web::{HttpResponse, Responder, delete, get, post, put, web};
-use chrono::NaiveDateTime;
+use chrono::{Duration, NaiveDateTime};
 use diesel::prelude::*;
 use serde::{Deserialize, Serialize};
 
 const MAX_PHONES: i64 = 10;
 const MAX_NAME_CHARS: usize = 60;
+/// The app reports every hour or so, crossing or not
+const SILENT_HOURS: i64 = 24;
 
 #[derive(Serialize)]
 pub struct PhoneResponse {
@@ -17,6 +19,8 @@ pub struct PhoneResponse {
     pub at_home: bool,
     /// Last time it reported, in the user's local time
     pub seen_at: NaiveDateTime,
+    /// It has not reported for a day: what it last said may no longer be true
+    pub silent: bool,
 }
 
 #[derive(Serialize)]
@@ -35,6 +39,10 @@ pub struct RegisterPhoneRequest {
 #[derive(Deserialize)]
 pub struct PhoneStateRequest {
     pub at_home: bool,
+}
+
+fn is_silent(seen_at: NaiveDateTime, now: NaiveDateTime) -> bool {
+    now - seen_at >= Duration::hours(SILENT_HOURS)
 }
 
 /// The random id the app makes for itself (a UUID)
@@ -65,6 +73,7 @@ pub async fn get_presence(pool: web::Data<DbPool>, claims: Claims) -> impl Respo
         Ok(rows) => rows,
         Err(_) => return HttpResponse::InternalServerError().body("Error loading phones"),
     };
+    let now = crate::time::now_naive();
     let phones: Vec<PhoneResponse> = rows
         .into_iter()
         .map(|(installation_id, name, at_home, seen_at)| PhoneResponse {
@@ -72,6 +81,7 @@ pub async fn get_presence(pool: web::Data<DbPool>, claims: Claims) -> impl Respo
             name,
             at_home,
             seen_at: zone.to_local(seen_at),
+            silent: is_silent(seen_at, now),
         })
         .collect();
     HttpResponse::Ok().json(PresenceResponse {
@@ -202,6 +212,17 @@ pub async fn delete_phone(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_is_silent() {
+        let seen = chrono::NaiveDate::from_ymd_opt(2026, 12, 29)
+            .unwrap()
+            .and_hms_opt(8, 0, 0)
+            .unwrap();
+        assert!(!is_silent(seen, seen));
+        assert!(!is_silent(seen, seen + Duration::hours(23)));
+        assert!(is_silent(seen, seen + Duration::hours(24)));
+    }
 
     #[test]
     fn test_valid_installation_id() {

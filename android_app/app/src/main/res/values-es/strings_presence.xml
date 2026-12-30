@@ -19,6 +19,9 @@
     <string name="presence_settings_title">Falta el permiso</string>
     <string name="presence_settings_text">Para saber si estás en casa con la app cerrada, Android necesita el permiso de ubicación en «Permitir siempre», con la ubicación precisa activada.\n\nAbre los ajustes, toca Permisos › Ubicación y después vuelve a añadir el móvil.</string>
     <string name="presence_settings_open">Abrir ajustes</string>
+    <string name="presence_phone_silent">Hace más de un día que este móvil no da señales: puede que ya no esté donde dice. Comprueba que esté encendido, con ubicación e internet, y abre la app en él.</string>
+    <string name="presence_sleep_battery">Android está restringiendo la batería de esta app y puede que no se entere de cuándo sales o llegas a casa. En los ajustes, toca Batería y elige «Optimizado» o «Sin restricciones».</string>
+    <string name="presence_sleep_unused">Si pasas meses sin abrir la app, Android puede dormirla y dejaría de avisar de si estás en casa. Para evitarlo, desactiva en los ajustes la opción de gestionar la app si no se usa.</string>
     <string name="presence_error_load">No se han podido cargar los móviles</string>
     <string name="presence_error_permission">Falta el permiso de ubicación «Permitir siempre»</string>
     <string name="presence_error_location">No se ha encontrado una ubicación lo bastante precisa. Comprueba que la ubicación esté activada y vuelve a probar cerca de una ventana.</string>

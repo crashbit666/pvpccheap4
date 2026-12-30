@@ -248,7 +248,9 @@ data class Phone(
     val atHome: Boolean,
     /** Last time it reported, local ("2026-12-29T13:05:00") */
     @SerialName("seen_at")
-    val seenAt: String
+    val seenAt: String,
+    /** No news for a day: it may no longer be where it said */
+    val silent: Boolean = false
 )
 
 @Serializable

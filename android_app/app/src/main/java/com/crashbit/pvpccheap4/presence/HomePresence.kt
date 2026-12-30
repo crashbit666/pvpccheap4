@@ -2,6 +2,7 @@ package com.crashbit.pvpccheap4.presence
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.ActivityManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -45,6 +46,14 @@ private suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { cont 
     }
 }
 
+enum class SleepRisk {
+    /** Battery use "Restricted": Android does not let the app work while it is closed */
+    BATTERY,
+
+    /** After months without opening the app, Android puts it to sleep and takes the location permission away */
+    UNUSED
+}
+
 /**
  * Tells the server whether this phone is at home, for the rules that only run when
  * somebody is. Android watches a circle around home (a geofence) and wakes the app when
@@ -74,6 +83,13 @@ class HomePresence @Inject constructor(
         /** "Allow all the time": without it Android does not watch the geofence */
         fun hasPermissions(context: Context) =
             hasPreciseLocation(context) && granted(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+
+        /** What in the phone's settings could stop the reports, the worst first; null when nothing does */
+        fun sleepRisk(context: Context): SleepRisk? = when {
+            context.getSystemService(ActivityManager::class.java).isBackgroundRestricted -> SleepRisk.BATTERY
+            !context.packageManager.isAutoRevokeWhitelisted -> SleepRisk.UNUSED
+            else -> null
+        }
     }
 
     private val geofencing by lazy { LocationServices.getGeofencingClient(context) }
