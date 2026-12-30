@@ -41,7 +41,6 @@
 
     <!-- Account screen -->
     <string name="account_title">Account</string>
-    <string name="account_signed_in">Signed in</string>
     <string name="account_zone_changed">You\'re now using the prices for %1$s</string>
     <string name="account_email_verification_sent">We\'ve sent you an email to verify it</string>
     <string name="account_password_changed">Password changed</string>
@@ -62,8 +61,6 @@
     <string name="account_security_title">Security</string>
     <string name="account_security_text">Change the password you use to sign in to the app. You\'ll be signed out on your other phones.</string>
     <string name="account_change_password">Change password</string>
-    <string name="account_session_title">Session</string>
-    <string name="account_session_text">Your rules keep working even if you sign out.</string>
     <string name="account_logout">Sign out</string>
     <string name="account_privacy_text">What data we store, why, and what your rights are.</string>
     <string name="account_delete_title">Delete account</string>
@@ -143,4 +140,22 @@
     <string name="account_tariff_margin_value">%1$.3f €/kWh</string>
     <string name="account_tariff_changed">Tariff saved: the rules are being rescheduled</string>
     <string name="account_save">Save</string>
+
+    <!-- Menu -->
+    <string name="account_group_home">Home</string>
+    <string name="account_group_app">App</string>
+    <string name="account_menu_homes">Homes and people</string>
+    <string name="account_menu_homes_text">Share your home or add another</string>
+    <string name="account_menu_presence_text">Phones that tell whether you are at home</string>
+    <string name="account_menu_tariff">Zone and tariff</string>
+    <string name="account_menu_tariff_pvpc">PVPC</string>
+    <string name="account_menu_tariff_indexed">Indexed tariff</string>
+    <string name="account_menu_tariff_market">Market price</string>
+    <string name="account_menu_plan">Plan</string>
+    <string name="account_menu_security">Email and password</string>
+    <string name="account_menu_security_text">Add an email to recover your password</string>
+    <string name="account_menu_alerts">Alerts</string>
+    <string name="account_menu_alerts_on">On</string>
+    <string name="account_menu_alerts_off">Off</string>
+    <string name="account_menu_legal">Privacy and terms</string>
 </resources>

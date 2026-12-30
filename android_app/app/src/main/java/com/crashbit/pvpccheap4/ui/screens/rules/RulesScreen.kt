@@ -1,5 +1,6 @@
 package com.crashbit.pvpccheap4.ui.screens.rules
 
+import com.crashbit.pvpccheap4.ui.screens.homes.HomeTitle
 import com.crashbit.pvpccheap4.ui.formatPrice
 import com.crashbit.pvpccheap4.R
 import androidx.compose.ui.res.painterResource
@@ -70,7 +71,7 @@ fun RulesScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.rules_title)) },
+                title = { HomeTitle(stringResource(R.string.rules_title)) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent
                 )

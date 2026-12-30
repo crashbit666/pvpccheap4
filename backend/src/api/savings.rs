@@ -6,7 +6,7 @@
 use crate::{
     db::DbPool,
     schema::{automation_rules, devices, power_readings, scheduled_executions},
-    services::{auth::Claims, tariff::Tariff},
+    services::{homes::HomeAccess, tariff::Tariff},
 };
 use actix_web::{HttpResponse, Responder, get, web};
 use chrono::{Datelike, NaiveDate, NaiveDateTime, Timelike};
@@ -67,17 +67,14 @@ type Reading = (i32, NaiveDateTime, f32);
 #[get("")]
 pub async fn get_savings(
     pool: web::Data<DbPool>,
-    claims: Claims,
+    home: HomeAccess,
     query: web::Query<SavingsQuery>,
 ) -> impl Responder {
-    let Ok(user_id) = claims.sub.parse::<i32>() else {
-        return HttpResponse::BadRequest().body("Invalid user ID");
-    };
     let Ok(mut conn) = pool.get() else {
         return HttpResponse::InternalServerError().body("Database connection error");
     };
     // Days are the user's local days; the database is in engine time
-    let tariff = Tariff::of_user(&mut conn, user_id);
+    let tariff = Tariff::of_home(&mut conn, home.home_id);
     let zone = tariff.zone;
     let today = zone.now().date();
     let to = query.to.unwrap_or(today).min(today);
@@ -94,7 +91,7 @@ pub async fn get_savings(
 
     let on_hours: Vec<OnHour> = match scheduled_executions::table
         .inner_join(automation_rules::table.inner_join(devices::table))
-        .filter(automation_rules::user_id.eq(user_id))
+        .filter(automation_rules::home_id.eq(home.home_id))
         .filter(scheduled_executions::expected_action.eq("turn_on"))
         .filter(scheduled_executions::status.eq("executed"))
         .filter(scheduled_executions::scheduled_hour.ge(start))

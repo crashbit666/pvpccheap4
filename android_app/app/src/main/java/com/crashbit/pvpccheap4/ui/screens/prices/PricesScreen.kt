@@ -1,5 +1,6 @@
 package com.crashbit.pvpccheap4.ui.screens.prices
 
+import com.crashbit.pvpccheap4.ui.screens.homes.HomeTitle
 import com.crashbit.pvpccheap4.R
 import com.crashbit.pvpccheap4.ui.formatPrice
 import androidx.compose.ui.res.stringResource
@@ -62,7 +63,7 @@ fun PricesScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.main_prices_title)) },
+                title = { HomeTitle(stringResource(R.string.main_prices_title)) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent
                 )

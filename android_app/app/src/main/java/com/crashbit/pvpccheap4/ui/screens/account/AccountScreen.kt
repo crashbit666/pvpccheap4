@@ -1,6 +1,5 @@
 package com.crashbit.pvpccheap4.ui.screens.account
 
-import androidx.compose.ui.text.style.TextAlign
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -32,7 +31,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -78,7 +76,10 @@ import com.crashbit.pvpccheap4.data.model.Tariff
 import com.crashbit.pvpccheap4.data.model.Zone
 import com.crashbit.pvpccheap4.data.model.ZoneInfo
 import com.crashbit.pvpccheap4.data.repository.AuthRepository
+import com.crashbit.pvpccheap4.data.repository.HomeRepository
 import com.crashbit.pvpccheap4.data.repository.Result
+import com.crashbit.pvpccheap4.ui.screens.homes.HomeTitle
+import com.crashbit.pvpccheap4.ui.screens.homes.HomesSection
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -111,6 +112,7 @@ fun zoneName(context: Context, code: String, country: String? = null): String =
 class AccountViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val authRepository: AuthRepository,
+    private val homeRepository: HomeRepository,
     private val billing: BillingManager
 ) : ViewModel() {
 
@@ -138,6 +140,8 @@ class AccountViewModel @Inject constructor(
         loadAccount()
         loadZones()
         billing.loadPlans()
+        // The zone, the tariff and the plan are the home's
+        viewModelScope.launch { homeRepository.switches.collect { loadAccount() } }
     }
 
     private fun loadZones() {
@@ -237,15 +241,16 @@ class AccountViewModel @Inject constructor(
     }
 }
 
+/** One page of the account menu */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountScreen(
+    section: AccountSection,
     onNavigateBack: () -> Unit,
     onLogout: () -> Unit,
     viewModel: AccountViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val userName by viewModel.userName.collectAsStateWithLifecycle(initialValue = null)
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -254,7 +259,6 @@ fun AccountScreen(
     var showZone by remember { mutableStateOf(false) }
     var showTariff by remember { mutableStateOf(false) }
     var showDeleteAccount by remember { mutableStateOf(false) }
-    var showLogout by remember { mutableStateOf(false) }
 
     // Re-read when coming back from the system settings
     var notificationsAllowed by remember { mutableStateOf(AlertsWorker.canNotify(context)) }
@@ -307,7 +311,10 @@ fun AccountScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.account_title)) },
+                title = {
+                    val title = stringResource(section.title)
+                    if (section.isAboutHome) HomeTitle(title) else Text(title)
+                },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.account_back))
@@ -326,163 +333,125 @@ fun AccountScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    painterResource(R.drawable.ic_account_circle),
-                    contentDescription = null,
-                    modifier = Modifier.size(48.dp),
-                    tint = MaterialTheme.colorScheme.primary
+            when (section) {
+                AccountSection.HOMES -> HomesSection(
+                    userId = uiState.account?.id,
+                    onMessage = { snackbarHostState.showSnackbar(it) }
                 )
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(userName ?: "", style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        stringResource(R.string.account_signed_in),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            SettingsCard(
-                title = stringResource(R.string.account_alerts_title),
-                text = if (notificationsAllowed)
-                    stringResource(R.string.account_alerts_on)
-                else
-                    stringResource(R.string.account_alerts_off)
-            ) {
-                if (!notificationsAllowed) {
-                    OutlinedButton(onClick = {
-                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    }) {
-                        Icon(painterResource(R.drawable.ic_notifications), contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.account_enable_notifications))
-                    }
-                }
-            }
-
-            PresenceCard(onMessage = { snackbarHostState.showSnackbar(it) })
-
-            uiState.account?.let { account ->
-                val email = account.email
-                SettingsCard(
-                    title = stringResource(R.string.account_email_title),
-                    text = when {
-                        email == null -> stringResource(R.string.account_email_missing)
-                        account.emailVerified -> stringResource(R.string.account_email_verified, email)
-                        else -> stringResource(R.string.account_email_pending, email)
-                    }
-                ) {
-                    OutlinedButton(onClick = { showChangeEmail = true }) {
-                        Text(
-                            when {
-                                email == null -> stringResource(R.string.account_email_add)
-                                account.emailVerified -> stringResource(R.string.account_email_change)
-                                else -> stringResource(R.string.account_email_resend)
+                AccountSection.PRESENCE -> PresenceCard(onMessage = { snackbarHostState.showSnackbar(it) })
+                AccountSection.TARIFF -> {
+                    uiState.account?.let { account ->
+                        val country = uiState.zones.find { it.code == account.zone }?.country
+                        SettingsCard(
+                            title = stringResource(R.string.account_zone_title),
+                            text = stringResource(R.string.account_zone_text, zoneName(context, account.zone, country))
+                        ) {
+                            if (account.isHomeOwner) {
+                                OutlinedButton(onClick = { showZone = true }) { Text(stringResource(R.string.account_zone_change)) }
                             }
+                        }
+                        val inSpain = Zone.find(account.zone) != null
+                        SettingsCard(
+                            title = stringResource(R.string.account_tariff_title),
+                            text = when {
+                                Tariff.of(account.tariff) == Tariff.PVPC -> stringResource(R.string.account_tariff_pvpc_text)
+                                inSpain -> stringResource(R.string.account_tariff_indexed_text, formatMargin(account.tariffMargin))
+                                else -> stringResource(R.string.account_tariff_market_text, formatMargin(account.tariffMargin))
+                            }
+                        ) {
+                            if (account.isHomeOwner) {
+                                OutlinedButton(onClick = { showTariff = true }) { Text(stringResource(R.string.account_tariff_change)) }
+                            }
+                        }
+                    }
+                }
+                AccountSection.PLAN -> {
+                    uiState.account?.let { account ->
+                        PlanCard(
+                            account = account,
+                            billing = billingState,
+                            onBuy = { plan -> context.findActivity()?.let { viewModel.buy(it, plan) } },
+                            onRestore = viewModel::restorePurchases
                         )
                     }
                 }
-            }
-
-            uiState.account?.let { account ->
-                PlanCard(
-                    account = account,
-                    billing = billingState,
-                    onBuy = { plan -> context.findActivity()?.let { viewModel.buy(it, plan) } },
-                    onRestore = viewModel::restorePurchases
-                )
-            }
-
-            uiState.account?.let { account ->
-                val country = uiState.zones.find { it.code == account.zone }?.country
-                SettingsCard(
-                    title = stringResource(R.string.account_zone_title),
-                    text = stringResource(R.string.account_zone_text, zoneName(context, account.zone, country))
-                ) {
-                    OutlinedButton(onClick = { showZone = true }) { Text(stringResource(R.string.account_zone_change)) }
-                }
-                val inSpain = Zone.find(account.zone) != null
-                SettingsCard(
-                    title = stringResource(R.string.account_tariff_title),
-                    text = when {
-                        Tariff.of(account.tariff) == Tariff.PVPC -> stringResource(R.string.account_tariff_pvpc_text)
-                        inSpain -> stringResource(R.string.account_tariff_indexed_text, formatMargin(account.tariffMargin))
-                        else -> stringResource(R.string.account_tariff_market_text, formatMargin(account.tariffMargin))
+                AccountSection.SECURITY -> {
+                    uiState.account?.let { account ->
+                        val email = account.email
+                        SettingsCard(
+                            title = stringResource(R.string.account_email_title),
+                            text = when {
+                                email == null -> stringResource(R.string.account_email_missing)
+                                account.emailVerified -> stringResource(R.string.account_email_verified, email)
+                                else -> stringResource(R.string.account_email_pending, email)
+                            }
+                        ) {
+                            OutlinedButton(onClick = { showChangeEmail = true }) {
+                                Text(
+                                    when {
+                                        email == null -> stringResource(R.string.account_email_add)
+                                        account.emailVerified -> stringResource(R.string.account_email_change)
+                                        else -> stringResource(R.string.account_email_resend)
+                                    }
+                                )
+                            }
+                        }
                     }
-                ) {
-                    OutlinedButton(onClick = { showTariff = true }) { Text(stringResource(R.string.account_tariff_change)) }
-                }
-            }
 
-            SettingsCard(
-                title = stringResource(R.string.account_security_title),
-                text = stringResource(R.string.account_security_text)
-            ) {
-                OutlinedButton(onClick = { showChangePassword = true }) { Text(stringResource(R.string.account_change_password)) }
-            }
-
-            SettingsCard(title = stringResource(R.string.account_session_title), text = stringResource(R.string.account_session_text)) {
-                OutlinedButton(onClick = { showLogout = true }) {
-                    Icon(painterResource(R.drawable.ic_logout), contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.account_logout))
-                }
-            }
-
-            val uriHandler = LocalUriHandler.current
-            SettingsCard(
-                title = stringResource(R.string.account_privacy),
-                text = stringResource(R.string.account_privacy_text)
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { uriHandler.openUri(BuildConfig.BASE_URL + "privacitat") }) {
-                        Text(stringResource(R.string.account_privacy))
+                    SettingsCard(
+                        title = stringResource(R.string.account_security_title),
+                        text = stringResource(R.string.account_security_text)
+                    ) {
+                        OutlinedButton(onClick = { showChangePassword = true }) { Text(stringResource(R.string.account_change_password)) }
                     }
-                    OutlinedButton(onClick = { uriHandler.openUri(BuildConfig.BASE_URL + "condicions") }) {
-                        Text(stringResource(R.string.account_terms))
+
+                    SettingsCard(
+                        title = stringResource(R.string.account_delete_title),
+                        text = stringResource(R.string.account_delete_text),
+                        danger = true
+                    ) {
+                        OutlinedButton(onClick = { showDeleteAccount = true }) {
+                            Text(stringResource(R.string.account_delete_title), color = MaterialTheme.colorScheme.error)
+                        }
                     }
                 }
-            }
-
-            HorizontalDivider()
-
-            SettingsCard(
-                title = stringResource(R.string.account_delete_title),
-                text = stringResource(R.string.account_delete_text),
-                danger = true
-            ) {
-                OutlinedButton(onClick = { showDeleteAccount = true }) {
-                    Text(stringResource(R.string.account_delete_title), color = MaterialTheme.colorScheme.error)
+                AccountSection.ALERTS -> {
+                    SettingsCard(
+                        title = stringResource(R.string.account_alerts_title),
+                        text = if (notificationsAllowed)
+                            stringResource(R.string.account_alerts_on)
+                        else
+                            stringResource(R.string.account_alerts_off)
+                    ) {
+                        if (!notificationsAllowed) {
+                            OutlinedButton(onClick = {
+                                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }) {
+                                Icon(painterResource(R.drawable.ic_notifications), contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.account_enable_notifications))
+                            }
+                        }
+                    }
+                }
+                AccountSection.LEGAL -> {
+                    val uriHandler = LocalUriHandler.current
+                    SettingsCard(
+                        title = stringResource(R.string.account_privacy),
+                        text = stringResource(R.string.account_privacy_text)
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { uriHandler.openUri(BuildConfig.BASE_URL + "privacitat") }) {
+                                Text(stringResource(R.string.account_privacy))
+                            }
+                            OutlinedButton(onClick = { uriHandler.openUri(BuildConfig.BASE_URL + "condicions") }) {
+                                Text(stringResource(R.string.account_terms))
+                            }
+                        }
+                    }
                 }
             }
-
-            // Which build is installed, to tell when reporting a problem
-            Text(
-                text = stringResource(R.string.account_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
-    }
-
-    if (showLogout) {
-        AlertDialog(
-            onDismissRequest = { showLogout = false },
-            title = { Text(stringResource(R.string.account_logout)) },
-            text = { Text(stringResource(R.string.account_logout_dialog_text)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showLogout = false
-                    AlertsWorker.cancel(context)
-                    onLogout()
-                }) { Text(stringResource(R.string.account_logout)) }
-            },
-            dismissButton = { TextButton(onClick = { showLogout = false }) { Text(stringResource(R.string.account_cancel)) } }
-        )
     }
 
     if (showChangePassword) {

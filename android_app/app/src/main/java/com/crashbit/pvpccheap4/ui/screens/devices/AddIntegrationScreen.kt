@@ -51,12 +51,18 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.crashbit.pvpccheap4.data.model.HomeInfo
 import com.crashbit.pvpccheap4.data.repository.DeviceRepository
+import com.crashbit.pvpccheap4.data.repository.HomeRepository
+import com.crashbit.pvpccheap4.ui.screens.homes.HomeDropdown
 import com.crashbit.pvpccheap4.data.repository.Result
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -68,11 +74,23 @@ data class AddIntegrationUiState(
 
 @HiltViewModel
 class AddIntegrationViewModel @Inject constructor(
-    private val deviceRepository: DeviceRepository
+    private val deviceRepository: DeviceRepository,
+    private val homeRepository: HomeRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AddIntegrationUiState())
     val uiState: StateFlow<AddIntegrationUiState> = _uiState.asStateFlow()
+
+    /** The user's own homes, to choose where the devices go */
+    val homes: StateFlow<List<HomeInfo>> = homeRepository.homes
+        .map { homes -> homes.filter { it.isOwner } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val home: StateFlow<HomeInfo?> =
+        homeRepository.current.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun selectHome(home: HomeInfo) {
+        viewModelScope.launch { homeRepository.select(home.id) }
+    }
 
     fun addIntegration(provider: String, credentials: Map<String, String>) {
         viewModelScope.launch {
@@ -154,6 +172,8 @@ fun AddIntegrationScreen(
     viewModel: AddIntegrationViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val homes by viewModel.homes.collectAsStateWithLifecycle()
+    val home by viewModel.home.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
     var selectedProvider by remember { mutableStateOf(Provider.MEROSS) }
@@ -196,6 +216,16 @@ fun AddIntegrationScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
+            if (homes.size > 1) {
+                HomeDropdown(homes, home, onSelect = viewModel::selectHome, modifier = Modifier.fillMaxWidth())
+                Text(
+                    text = stringResource(R.string.home_devices_go_here),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 24.dp)
+                )
+            }
+
             if (Provider.entries.size > 1) {
                 Text(
                     text = stringResource(R.string.devices_select_provider),

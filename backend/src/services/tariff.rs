@@ -11,7 +11,7 @@
 //! hours, so shorter slots are averaged into their hour; an hour counts only
 //! when every series covers all of it.
 
-use crate::schema::{prices, users};
+use crate::schema::{homes, prices};
 use crate::zones::{Market, Zone};
 use chrono::{Duration, NaiveDate, NaiveDateTime, Timelike};
 use diesel::prelude::*;
@@ -101,10 +101,10 @@ impl Tariff {
         }
     }
 
-    pub fn of_user(conn: &mut PgConnection, user_id: i32) -> Self {
-        let row: Option<(String, String, f64)> = users::table
-            .find(user_id)
-            .select((users::zone, users::tariff, users::tariff_margin))
+    pub fn of_home(conn: &mut PgConnection, home_id: i32) -> Self {
+        let row: Option<(String, String, f64)> = homes::table
+            .find(home_id)
+            .select((homes::zone, homes::tariff, homes::tariff_margin))
             .first(conn)
             .ok();
         let Some((zone, kind, margin)) = row else {

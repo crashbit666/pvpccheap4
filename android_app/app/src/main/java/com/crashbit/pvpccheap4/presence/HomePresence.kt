@@ -14,6 +14,7 @@ import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import com.crashbit.pvpccheap4.R
 import com.crashbit.pvpccheap4.data.api.ApiService
+import com.crashbit.pvpccheap4.data.api.FIRST_HOME
 import com.crashbit.pvpccheap4.data.local.TokenManager
 import com.crashbit.pvpccheap4.data.model.PhoneStateRequest
 import com.crashbit.pvpccheap4.data.model.Presence
@@ -30,6 +31,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
@@ -55,7 +57,7 @@ enum class SleepRisk {
 }
 
 /**
- * Tells the server whether this phone is at home, for the rules that only run when
+ * Tells the server whether this phone is at home, in each home it was added to, for the rules that only run when
  * somebody is. Android watches a circle around home (a geofence) and wakes the app when
  * the phone crosses it; the server gets "home" or "away", never the position.
  */
@@ -68,7 +70,8 @@ class HomePresence @Inject constructor(
 ) {
     companion object {
         private const val TAG = "HomePresence"
-        private const val GEOFENCE_ID = "home"
+        /** The only one until 1.5; now each home has its own */
+        private const val OLD_GEOFENCE_ID = "home"
         /** Android does not tell smaller circles reliably (Wi-Fi positioning) */
         private const val RADIUS_METERS = 150f
         private const val MAX_ACCURACY_METERS = 100f
@@ -94,8 +97,8 @@ class HomePresence @Inject constructor(
 
     private val geofencing by lazy { LocationServices.getGeofencingClient(context) }
 
-    /** Whether this phone is registered, and with which id */
-    val home: Flow<Home?> = store.home
+    /** The homes this phone is registered in, and with which id */
+    val homes: Flow<List<WatchedHome>> = store.homes
 
     private fun error(@StringRes id: Int, code: Int? = null) = Result.Error(context.getString(id), code)
 
@@ -103,6 +106,7 @@ class HomePresence @Inject constructor(
         Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)?.takeIf { it.isNotBlank() }
             ?: Build.MODEL
 
+    /** The phones of the selected home */
     suspend fun getPresence(): Result<Presence> = try {
         val response = apiService.getPresence()
         val body = response.body()
@@ -114,10 +118,11 @@ class HomePresence @Inject constructor(
         Result.fromException(e)
     }
 
-    /** Registers this phone; home is where it is now */
+    /** Registers this phone in the home, which is where it is now */
     @SuppressLint("MissingPermission") // checked by hasPermissions
-    suspend fun enable(): Result<Unit> {
+    suspend fun enable(homeId: Int): Result<Unit> {
         if (!hasPermissions(context)) return error(R.string.presence_error_permission)
+        var added: WatchedHome? = null
         return try {
             val location = LocationServices.getFusedLocationProviderClient(context).getCurrentLocation(
                 CurrentLocationRequest.Builder()
@@ -131,10 +136,14 @@ class HomePresence @Inject constructor(
                 return error(R.string.presence_error_location)
             }
             val userName = tokenManager.userName.first() ?: return error(R.string.presence_error_save)
-            val home = store.save(location.latitude, location.longitude, userName)
-            val response = apiService.registerPhone(home.installationId, RegisterPhoneRequest(phoneName(), atHome = true))
+            val home = WatchedHome(homeId, UUID.randomUUID().toString(), location.latitude, location.longitude, userName)
+            // One the server no longer has: it was removed from another phone
+            store.all().filter { it.homeId == homeId }.forEach { stopWatching(it) }
+            store.add(home)
+            added = home
+            val response = apiService.registerPhone(home.installationId, homeId, RegisterPhoneRequest(phoneName(), atHome = true))
             if (!response.isSuccessful) {
-                store.clear()
+                store.remove(home.installationId)
                 return error(R.string.presence_error_save, response.code())
             }
             watch(home)
@@ -145,20 +154,21 @@ class HomePresence @Inject constructor(
         } catch (e: Exception) {
             // Half done: do not leave a phone on the server that will never report
             Log.w(TAG, "Could not watch home", e)
-            disable()
+            added?.let { disable(it) }
             if (Result.isConnectionException(e)) Result.connectionError() else error(R.string.presence_error_geofence)
         }
     }
 
     /**
-     * Stops watching and removes the phone from the server, so the rules do not wait for it.
-     * [token] when the session has just been closed.
+     * Stops watching every home and removes the phone from the server, so the rules do not
+     * wait for it. [token] when the session has just been closed.
      */
-    suspend fun disable(token: String? = null) {
-        val home = store.current() ?: return
-        stopWatching()
+    suspend fun disable(token: String? = null) = store.all().forEach { disable(it, token) }
+
+    private suspend fun disable(home: WatchedHome, token: String? = null) {
+        stopWatching(home)
         try {
-            apiService.deletePhone(home.installationId, token?.let { "Bearer $it" })
+            apiService.deletePhone(home.installationId, home.homeId, token?.let { "Bearer $it" })
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -166,11 +176,11 @@ class HomePresence @Inject constructor(
         }
     }
 
-    /** Another phone of the account, or this one */
-    suspend fun remove(installationId: String): Result<Unit> = try {
-        val response = apiService.deletePhone(installationId)
+    /** Takes a phone out of the home: this one or another */
+    suspend fun remove(homeId: Int, installationId: String): Result<Unit> = try {
+        val response = apiService.deletePhone(installationId, homeId)
         if (response.isSuccessful) {
-            if (store.current()?.installationId == installationId) stopWatching()
+            store.find(installationId)?.let { stopWatching(it) }
             Result.Success(Unit)
         } else error(R.string.presence_error_save, response.code())
     } catch (e: CancellationException) {
@@ -180,36 +190,39 @@ class HomePresence @Inject constructor(
     }
 
     /**
-     * Sets the geofence again: Android forgets it when the phone restarts or the location is
+     * Sets the geofences again: Android forgets them when the phone restarts or the location is
      * switched off. It answers with where the phone is now, which also corrects the server.
      */
     suspend fun refresh() {
-        val home = store.current() ?: return
         // Session closed (e.g. the password was changed on another phone): wait for the login
         if (tokenManager.getTokenSync() == null) return
-        when {
-            // Somebody else signed in on this phone
-            tokenManager.userName.first() != home.userName -> stopWatching()
-            // Without the permission it would stay "home" or "away" for ever; offline, next time
-            !hasPermissions(context) -> { remove(home.installationId) }
-            else -> try {
-                watch(home)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "Could not set the geofence again", e) // location off: next time
+        val userName = tokenManager.userName.first()
+        store.all().forEach { home ->
+            when {
+                // Somebody else signed in on this phone
+                userName != home.userName -> stopWatching(home)
+                // Without the permission it would stay "home" or "away" for ever; offline, next time
+                !hasPermissions(context) -> { remove(home.homeId, home.installationId) }
+                else -> try {
+                    if (home.homeId == FIRST_HOME) geofencing.removeGeofences(listOf(OLD_GEOFENCE_ID)).await()
+                    watch(home)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "Could not set the geofence again", e) // location off: next time
+                }
             }
         }
     }
 
     /** False when it has to be tried again */
-    suspend fun report(atHome: Boolean): Boolean {
-        val home = store.current() ?: return true
+    suspend fun report(installationId: String, atHome: Boolean): Boolean {
+        val home = store.find(installationId) ?: return true
         if (tokenManager.getTokenSync() == null || tokenManager.userName.first() != home.userName) return true
         return try {
-            val response = apiService.reportPhone(home.installationId, PhoneStateRequest(atHome))
-            // Removed from another phone
-            if (response.code() == 404) stopWatching()
+            val response = apiService.reportPhone(installationId, home.homeId, PhoneStateRequest(atHome))
+            // Removed from another phone, or the home is no longer shared with this user
+            if (response.code() == 404) stopWatching(home)
             response.isSuccessful || response.code() in 400..499
         } catch (e: CancellationException) {
             throw e
@@ -219,11 +232,11 @@ class HomePresence @Inject constructor(
         }
     }
 
-    private suspend fun stopWatching() {
-        store.clear()
-        PresenceRefreshWorker.cancel(context)
+    private suspend fun stopWatching(home: WatchedHome) {
+        store.remove(home.installationId)
+        if (store.all().isEmpty()) PresenceRefreshWorker.cancel(context)
         try {
-            geofencing.removeGeofences(geofenceIntent()).await()
+            geofencing.removeGeofences(listOf(home.installationId)).await()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -232,9 +245,9 @@ class HomePresence @Inject constructor(
     }
 
     @SuppressLint("MissingPermission") // the callers check hasPermissions
-    private suspend fun watch(home: Home) {
+    private suspend fun watch(home: WatchedHome) {
         val geofence = Geofence.Builder()
-            .setRequestId(GEOFENCE_ID)
+            .setRequestId(home.installationId)
             .setCircularRegion(home.latitude, home.longitude, RADIUS_METERS)
             .setExpirationDuration(Geofence.NEVER_EXPIRE)
             .setTransitionTypes(Geofence.GEOFENCE_TRANSITION_ENTER or Geofence.GEOFENCE_TRANSITION_EXIT)

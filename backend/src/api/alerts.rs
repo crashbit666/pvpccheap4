@@ -4,7 +4,7 @@
 use crate::{
     db::DbPool,
     schema::{automation_rules, devices, rule_executions},
-    services::auth::Claims,
+    services::homes::HomeAccess,
 };
 use actix_web::{HttpResponse, Responder, get, web};
 use chrono::{Duration, NaiveDateTime};
@@ -37,18 +37,15 @@ pub struct Alert {
 #[get("")]
 pub async fn list_alerts(
     pool: web::Data<DbPool>,
-    claims: Claims,
+    home: HomeAccess,
     query: web::Query<AlertsQuery>,
 ) -> impl Responder {
-    let Ok(user_id) = claims.sub.parse::<i32>() else {
-        return HttpResponse::BadRequest().body("Invalid user ID");
-    };
     let Ok(mut conn) = pool.get() else {
         return HttpResponse::InternalServerError().body("Database connection error");
     };
 
     // The app sees local times: `since` and `failed_at` are in the user's zone
-    let zone = crate::zones::of_user(&mut conn, user_id);
+    let zone = crate::zones::of_home(&mut conn, home.home_id);
     let now = crate::time::now_naive();
     let floor = now - Duration::hours(MAX_LOOKBACK_HOURS);
     let since = query.since.map_or(floor, |s| zone.to_engine(s).max(floor));
@@ -57,7 +54,7 @@ pub async fn list_alerts(
     // Every execution of the user's rules since then, oldest first
     let rows: Vec<ExecutionRow> = match rule_executions::table
         .inner_join(automation_rules::table.inner_join(devices::table))
-        .filter(automation_rules::user_id.eq(user_id))
+        .filter(automation_rules::home_id.eq(home.home_id))
         .filter(rule_executions::executed_at.gt(since))
         .order(rule_executions::executed_at.asc())
         .select((

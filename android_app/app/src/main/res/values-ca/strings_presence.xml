@@ -13,7 +13,7 @@
     <string name="presence_enabled">Fet: aquest mòbil dirà si ets a casa</string>
     <string name="presence_removed">Mòbil tret</string>
     <string name="presence_disclosure_title">Ubicació, també amb l\'app tancada</string>
-    <string name="presence_disclosure_text">PVPC Cheap recull dades d\'ubicació per saber quan surts o arribes a casa i posar en pausa o reprendre les regles, fins i tot quan l\'app està tancada o no la fas servir.\n\nLa posició de casa teva només es guarda en aquest mòbil. El servidor només rep «a casa» o «fora», mai on ets, i no es fa servir per a publicitat.\n\nAndroid t\'ho demanarà dues vegades: tria la ubicació precisa i després «Permet sempre». Pots treure el mòbil d\'aquí quan vulguis.</string>
+    <string name="presence_disclosure_text">PVPC Cheap recull dades d\'ubicació per saber quan surts o arribes a casa i posar en pausa o reprendre les regles, fins i tot quan l\'app està tancada o no la fas servir.\n\nLa posició de casa teva només es guarda en aquest mòbil. El servidor només rep «a casa» o «fora», mai on ets, i no es fa servir per a publicitat. Les persones amb qui comparteixes la casa també ho veuen.\n\nAndroid t\'ho demanarà dues vegades: tria la ubicació precisa i després «Permet sempre». Pots treure el mòbil d\'aquí quan vulguis.</string>
     <string name="presence_disclosure_accept">Continua</string>
     <string name="presence_disclosure_decline">No, gràcies</string>
     <string name="presence_settings_title">Falta el permís</string>

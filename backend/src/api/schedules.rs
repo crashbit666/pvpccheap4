@@ -2,7 +2,9 @@ use crate::{
     db::DbPool,
     models::ScheduledExecution,
     schema::{automation_rules, devices, scheduled_executions},
-    services::{auth::Claims, schedule_computation::ScheduleComputationService, tariff::Tariff},
+    services::{
+        homes::HomeAccess, schedule_computation::ScheduleComputationService, tariff::Tariff,
+    },
 };
 use actix_web::{HttpResponse, Responder, get, web};
 use chrono::{NaiveDate, Timelike};
@@ -47,7 +49,7 @@ pub struct ScheduleResponse {
 #[get("")]
 pub async fn get_schedule(
     pool: web::Data<DbPool>,
-    claims: Claims,
+    home: HomeAccess,
     query: web::Query<ScheduleQuery>,
 ) -> impl Responder {
     let mut conn = match pool.get() {
@@ -55,12 +57,7 @@ pub async fn get_schedule(
         Err(_) => return HttpResponse::InternalServerError().body("Database connection error"),
     };
 
-    let user_id: i32 = match claims.sub.parse() {
-        Ok(id) => id,
-        Err(_) => return HttpResponse::BadRequest().body("Invalid user ID"),
-    };
-
-    let tariff = Tariff::of_user(&mut conn, user_id);
+    let tariff = Tariff::of_home(&mut conn, home.home_id);
     let date = match &query.date {
         Some(d) => match NaiveDate::parse_from_str(d, "%Y-%m-%d") {
             Ok(date) => date,
@@ -86,7 +83,7 @@ pub async fn get_schedule(
                 automation_rules::table.on(scheduled_executions::rule_id.eq(automation_rules::id)),
             )
             .inner_join(devices::table.on(automation_rules::device_id.eq(devices::id)))
-            .filter(automation_rules::user_id.eq(user_id))
+            .filter(automation_rules::home_id.eq(home.home_id))
             .filter(scheduled_executions::scheduled_hour.ge(start_of_day))
             .filter(scheduled_executions::scheduled_hour.lt(end_of_day))
             .select((

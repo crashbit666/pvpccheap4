@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_label">Home</string>
+    <string name="home_default_name">My home</string>
+    <string name="home_name_of">%1$s\'s home</string>
+    <string name="home_change">Change home</string>
+    <string name="home_shared_by">Shared by %1$s · %2$s</string>
+    <string name="home_more_title">Another home</string>
+    <string name="home_more_text">Join one with the code you were given, or add another of yours: each has its devices, rules, phones, zone and tariff.</string>
+    <string name="home_have_code">I have a code</string>
+    <string name="home_add">Add a home</string>
+    <string name="home_add_text">For example, a second home or your parents\' house.</string>
+    <string name="home_name">Name</string>
+    <string name="home_code">Code</string>
+    <string name="home_join">Join</string>
+    <string name="home_join_text">The owner of the home gets it in Account › Homes and people › Invite. Members see each other\'s user name and whether their phones are home or away.</string>
+    <string name="home_save">Save</string>
+    <string name="home_rename">Rename</string>
+    <string name="home_invite">Invite</string>
+    <string name="home_invite_title">Invitation code</string>
+    <string name="home_invite_text">It works once, until %1$s. Whoever joins can use the devices and the rules, but not your provider accounts, the tariff or the plan.</string>
+    <string name="home_invite_send">Send</string>
+    <string name="home_invite_message">Join “%1$s” in PVPC Cheap: in the app, open Account › Homes and people › I have a code, and type %2$s. It works until %3$s.</string>
+    <string name="home_remove_member">Remove %1$s</string>
+    <string name="home_remove_member_title">Remove %1$s?</string>
+    <string name="home_remove_member_text">They will no longer see “%1$s”, and their phones will stop counting. The rules they made stay.</string>
+    <string name="home_remove_member_confirm">Remove</string>
+    <string name="home_leave">Leave this home</string>
+    <string name="home_leave_title">Leave “%1$s”?</string>
+    <string name="home_leave_text">You will no longer see its devices and rules, and your phones will stop counting. To come back you will need another code.</string>
+    <string name="home_delete">Delete</string>
+    <string name="home_delete_title">Delete “%1$s”?</string>
+    <string name="home_delete_text">It cannot be undone. The people you share it with will no longer see it.</string>
+    <string name="home_created">Home added</string>
+    <string name="home_deleted">Home deleted</string>
+    <string name="home_joined">Done: you are in</string>
+    <string name="home_left">You have left the home</string>
+    <string name="home_member_removed">Done: they no longer have access</string>
+    <string name="home_devices_go_here">The devices found will go to this home. Later you can move each one to another.</string>
+    <string name="home_move_text">Its rules go with it and will follow the zone and tariff of that home.</string>
+    <string name="home_device_moved">%1$s is now in “%2$s”</string>
+    <string name="home_no_devices">There are no devices in this home. To bring one from another home, go to that home, tap the device and choose this one. New ones appear here when you tap the sync icon.</string>
+    <string name="home_no_devices_shared">The owner of this home has not added any devices yet.</string>
+    <string name="home_error_load">Your homes could not be loaded</string>
+    <string name="home_error_save">The change could not be saved</string>
+    <string name="home_error_too_many">You cannot have more homes</string>
+    <string name="home_error_not_empty">First move its devices to another home</string>
+    <string name="home_error_invite">The code could not be created</string>
+    <string name="home_error_join">You could not join the home</string>
+    <string name="home_error_code">That code is not right or has expired. Ask for a new one.</string>
+    <string name="home_error_already_in">You are already in that home, or it is full</string>
+    <string name="home_error_move">The device could not be moved</string>
+    <plurals name="home_devices">
+        <item quantity="one">%1$d device</item>
+        <item quantity="other">%1$d devices</item>
+    </plurals>
+    <plurals name="home_shared_with">
+        <item quantity="one">Shared with %1$d person</item>
+        <item quantity="other">Shared with %1$d people</item>
+    </plurals>
+</resources>

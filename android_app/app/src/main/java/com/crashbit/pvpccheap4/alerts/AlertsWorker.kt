@@ -22,6 +22,7 @@ import com.crashbit.pvpccheap4.R
 import com.crashbit.pvpccheap4.data.local.TokenManager
 import com.crashbit.pvpccheap4.data.model.Alert
 import com.crashbit.pvpccheap4.data.repository.DeviceRepository
+import com.crashbit.pvpccheap4.data.repository.HomeRepository
 import com.crashbit.pvpccheap4.data.repository.Result as DataResult
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -57,6 +58,7 @@ class AlertsWorker(
     @InstallIn(SingletonComponent::class)
     interface Dependencies {
         fun deviceRepository(): DeviceRepository
+        fun homeRepository(): HomeRepository
         fun tokenManager(): TokenManager
     }
 
@@ -65,9 +67,16 @@ class AlertsWorker(
         val tokenManager = deps.tokenManager()
         if (tokenManager.getTokenSync() == null) return Result.success()
 
-        val alerts = when (val result = deps.deviceRepository().getAlerts()) {
+        // Of every home, not only the one the app is showing
+        val homes = when (val result = deps.homeRepository().refresh()) {
             is DataResult.Success -> result.data
             else -> return Result.retry()
+        }
+        val alerts = homes.flatMap { home ->
+            when (val result = deps.deviceRepository().getAlerts(homeId = home.id)) {
+                is DataResult.Success -> result.data
+                else -> return Result.retry()
+            }
         }
         val lastShown = tokenManager.lastNotifiedAlert()
         val fresh = alerts.filter { it.executionId > lastShown }

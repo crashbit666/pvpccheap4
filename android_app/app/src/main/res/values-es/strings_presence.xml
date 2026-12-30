@@ -13,7 +13,7 @@
     <string name="presence_enabled">Hecho: este móvil dirá si estás en casa</string>
     <string name="presence_removed">Móvil quitado</string>
     <string name="presence_disclosure_title">Ubicación, también con la app cerrada</string>
-    <string name="presence_disclosure_text">PVPC Cheap recoge datos de ubicación para saber cuándo sales o llegas a casa y pausar o reanudar las reglas, incluso cuando la app está cerrada o no la usas.\n\nLa posición de tu casa solo se guarda en este móvil. El servidor solo recibe «en casa» o «fuera», nunca dónde estás, y no se usa para publicidad.\n\nAndroid te lo pedirá dos veces: elige la ubicación precisa y después «Permitir siempre». Puedes quitar el móvil de aquí cuando quieras.</string>
+    <string name="presence_disclosure_text">PVPC Cheap recoge datos de ubicación para saber cuándo sales o llegas a casa y pausar o reanudar las reglas, incluso cuando la app está cerrada o no la usas.\n\nLa posición de tu casa solo se guarda en este móvil. El servidor solo recibe «en casa» o «fuera», nunca dónde estás, y no se usa para publicidad. Las personas con quienes compartes la casa también lo ven.\n\nAndroid te lo pedirá dos veces: elige la ubicación precisa y después «Permitir siempre». Puedes quitar el móvil de aquí cuando quieras.</string>
     <string name="presence_disclosure_accept">Continuar</string>
     <string name="presence_disclosure_decline">No, gracias</string>
     <string name="presence_settings_title">Falta el permiso</string>

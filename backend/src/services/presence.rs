@@ -1,5 +1,5 @@
 //! Rules with "only_home" in their config are paused while every registered
-//! phone of the account is away; with "away_hours", only once they have all
+//! phone of the home is away; with "away_hours", only once they have all
 //! been away that long (e.g. 24: holidays, not a day out). The phones find out
 //! themselves (geofence) and only report home or away: the server never knows
 //! where they are.
@@ -26,24 +26,24 @@ fn pause_after(config: &JsonValue) -> Option<Duration> {
     Some(Duration::hours(hours.clamp(0, MAX_AWAY_HOURS)))
 }
 
-/// The accounts whose registered phones are all away, and since when the last
-/// one is. `phones`: (user, away since, None at home). An account without
+/// The homes whose registered phones are all away, and since when the last
+/// one is. `phones`: (home, away since, None at home). A home without
 /// phones is not here: nobody can tell, so its rules run as usual.
 fn empty_homes(phones: Vec<(i32, Option<NaiveDateTime>)>) -> BTreeMap<i32, NaiveDateTime> {
     let mut homes: BTreeMap<i32, Option<NaiveDateTime>> = BTreeMap::new();
-    for (user_id, away_since) in phones {
+    for (home_id, away_since) in phones {
         homes
-            .entry(user_id)
+            .entry(home_id)
             .and_modify(|last| *last = last.zip(away_since).map(|(a, b)| a.max(b)))
             .or_insert(away_since);
     }
     homes
         .into_iter()
-        .filter_map(|(user_id, since)| Some((user_id, since?)))
+        .filter_map(|(home_id, since)| Some((home_id, since?)))
         .collect()
 }
 
-/// The accounts with nobody at home right now
+/// The homes with nobody in them right now
 pub struct EmptyHomes {
     since: BTreeMap<i32, NaiveDateTime>,
     now: NaiveDateTime,
@@ -52,7 +52,7 @@ pub struct EmptyHomes {
 impl EmptyHomes {
     pub fn load(conn: &mut PgConnection) -> Self {
         let phones = phones::table
-            .select((phones::user_id, phones::away_since))
+            .select((phones::home_id, phones::away_since))
             .load(conn)
             .unwrap_or_else(|e| {
                 log::error!("Could not read the phones, no rule is paused: {}", e);
@@ -64,16 +64,16 @@ impl EmptyHomes {
         }
     }
 
-    pub fn users(&self) -> Vec<i32> {
+    pub fn homes(&self) -> Vec<i32> {
         self.since.keys().copied().collect()
     }
 
     pub fn pauses(&self, rule: &AutomationRule) -> bool {
-        self.pauses_config(rule.user_id, &rule.config)
+        self.pauses_config(rule.home_id, &rule.config)
     }
 
-    fn pauses_config(&self, user_id: i32, config: &JsonValue) -> bool {
-        match (pause_after(config), self.since.get(&user_id)) {
+    fn pauses_config(&self, home_id: i32, config: &JsonValue) -> bool {
+        match (pause_after(config), self.since.get(&home_id)) {
             (Some(wait), Some(since)) => *since + wait <= self.now,
             _ => false,
         }
@@ -94,7 +94,7 @@ mod tests {
 
     #[test]
     fn test_empty_homes() {
-        // 1: one of two at home; 2: both away; 3: at home. Users without phones never appear
+        // 1: one of two at home; 2: both away; 3: at home. Homes without phones never appear
         let phones = vec![
             (1, Some(at(8))),
             (1, None),

@@ -58,10 +58,10 @@ impl AutomationEngine {
         }
     }
 
-    /// What the user pays in the hour of `now`
-    fn get_current_price(&self, now: &NaiveDateTime, user_id: i32) -> Option<f64> {
+    /// What the home pays in the hour of `now`
+    fn get_current_price(&self, now: &NaiveDateTime, home_id: i32) -> Option<f64> {
         let mut conn = self.pool.get().ok()?;
-        Tariff::of_user(&mut conn, user_id)
+        Tariff::of_home(&mut conn, home_id)
             .at(&mut conn, *now)
             .ok()
             .flatten()
@@ -437,7 +437,7 @@ impl AutomationEngine {
                     rule.id, current_hour_start, rule.device_id
                 );
 
-                let current_price = self.get_current_price(&now, rule.user_id);
+                let current_price = self.get_current_price(&now, rule.home_id);
                 let evaluation = RuleEvaluation {
                     rule_id: rule.id,
                     should_trigger: true,
@@ -461,7 +461,7 @@ impl AutomationEngine {
         scheduled: &ScheduledExecution,
         rule: &AutomationRule,
     ) -> ExecutionResult {
-        let current_price = self.get_current_price(&crate::time::now_naive(), rule.user_id);
+        let current_price = self.get_current_price(&crate::time::now_naive(), rule.home_id);
         let action = RuleAction::parse(&scheduled.expected_action).unwrap_or(RuleAction::TurnOn);
 
         let evaluation = RuleEvaluation {
@@ -722,7 +722,7 @@ impl AutomationEngine {
             action: RuleAction::TurnOff,
             reason: "Rule disabled or deleted - turn off".to_string(),
         };
-        let current_price = self.get_current_price(&crate::time::now_naive(), rule.user_id);
+        let current_price = self.get_current_price(&crate::time::now_naive(), rule.home_id);
         let result = self.execute_rule(&rule, &evaluation, current_price).await;
         self.log_execution(&result, &evaluation);
         Some(result)
@@ -730,13 +730,13 @@ impl AutomationEngine {
 
     /// The rules paused because nobody is at home
     fn paused_rules(conn: &mut PgConnection, empty: &EmptyHomes) -> Vec<AutomationRule> {
-        let users = empty.users();
-        if users.is_empty() {
+        let homes = empty.homes();
+        if homes.is_empty() {
             return vec![];
         }
         automation_rules::table
             .filter(automation_rules::is_enabled.eq(true))
-            .filter(automation_rules::user_id.eq_any(users))
+            .filter(automation_rules::home_id.eq_any(homes))
             .select(AutomationRule::as_select())
             .load(conn)
             .unwrap_or_default()
@@ -849,7 +849,7 @@ impl AutomationEngine {
                 action: RuleAction::TurnOff,
                 reason: "Nobody at home - turn off".to_string(),
             };
-            let current_price = self.get_current_price(&crate::time::now_naive(), rule.user_id);
+            let current_price = self.get_current_price(&crate::time::now_naive(), rule.home_id);
             let result = self.execute_rule(&rule, &evaluation, current_price).await;
             self.log_execution(&result, &evaluation);
             results.push(result);
@@ -925,7 +925,7 @@ impl AutomationEngine {
                     MAX_ATTEMPTS
                 ),
             };
-            let current_price = self.get_current_price(&crate::time::now_naive(), rule.user_id);
+            let current_price = self.get_current_price(&crate::time::now_naive(), rule.home_id);
             let result = self.execute_rule(&rule, &evaluation, current_price).await;
             self.log_execution(&result, &evaluation);
             results.push(result);
@@ -980,7 +980,7 @@ mod tests {
 
     use crate::{
         integrations::{DeviceActionResult, DiscoveredDevice, SmartHomeProvider},
-        schema::{phones, users},
+        schema::{homes, phones, users},
     };
     use std::sync::Mutex;
 
@@ -1068,6 +1068,11 @@ mod tests {
             .returning(users::id)
             .get_result(&mut conn)
             .unwrap();
+        let home: i32 = diesel::insert_into(homes::table)
+            .values(homes::owner_id.eq(user))
+            .returning(homes::id)
+            .get_result(&mut conn)
+            .unwrap();
         let integration: i32 = diesel::insert_into(user_integrations::table)
             .values((
                 user_integrations::user_id.eq(user),
@@ -1082,6 +1087,7 @@ mod tests {
             let device: i32 = diesel::insert_into(devices::table)
                 .values((
                     devices::integration_id.eq(integration),
+                    devices::home_id.eq(home),
                     devices::external_id.eq("plug"),
                     devices::name.eq("Plug"),
                     devices::device_type.eq("switch"),
@@ -1091,7 +1097,7 @@ mod tests {
                 .unwrap();
             let rule: i32 = diesel::insert_into(automation_rules::table)
                 .values((
-                    automation_rules::user_id.eq(user),
+                    automation_rules::home_id.eq(home),
                     automation_rules::device_id.eq(device),
                     automation_rules::name.eq("Rule"),
                     automation_rules::rule_type.eq("time_schedule"),
@@ -1125,6 +1131,7 @@ mod tests {
             let away_since = (!at_home).then(crate::time::now_naive);
             diesel::insert_into(phones::table)
                 .values((
+                    phones::home_id.eq(home),
                     phones::user_id.eq(user),
                     phones::installation_id.eq(id),
                     phones::name.eq(id),
@@ -1132,7 +1139,7 @@ mod tests {
                     phones::seen_at.eq(crate::time::now_naive()),
                     phones::away_since.eq(away_since),
                 ))
-                .on_conflict((phones::user_id, phones::installation_id))
+                .on_conflict((phones::home_id, phones::installation_id))
                 .do_update()
                 .set((
                     phones::at_home.eq(at_home),

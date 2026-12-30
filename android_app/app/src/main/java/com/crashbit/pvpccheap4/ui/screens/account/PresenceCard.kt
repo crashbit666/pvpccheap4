@@ -42,6 +42,7 @@ import androidx.lifecycle.viewModelScope
 import com.crashbit.pvpccheap4.R
 import com.crashbit.pvpccheap4.data.model.Phone
 import com.crashbit.pvpccheap4.data.model.Presence
+import com.crashbit.pvpccheap4.data.repository.HomeRepository
 import com.crashbit.pvpccheap4.data.repository.Result
 import com.crashbit.pvpccheap4.presence.HomePresence
 import com.crashbit.pvpccheap4.presence.SleepRisk
@@ -50,6 +51,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -63,11 +65,30 @@ data class PresenceUiState(
 @HiltViewModel
 class PresenceViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val homePresence: HomePresence
+    private val homePresence: HomePresence,
+    private val homeRepository: HomeRepository
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(PresenceUiState())
     val uiState: StateFlow<PresenceUiState> = _uiState.asStateFlow()
-    val home = homePresence.home
+    val watchedHomes = homePresence.homes
+
+    init {
+        viewModelScope.launch {
+            homeRepository.switches.collect {
+                _uiState.value = _uiState.value.copy(presence = null)
+                reload()
+            }
+        }
+    }
+
+    /** The home on screen; asks the server when it is not known yet */
+    private suspend fun homeId(): Int? {
+        if (homeRepository.current.first() == null) homeRepository.refresh()
+        return homeRepository.current.first()?.id
+    }
+
+    private suspend fun inHome(action: suspend (homeId: Int) -> Result<Unit>): Result<Unit> =
+        homeId()?.let { action(it) } ?: Result.Error(context.getString(R.string.home_error_load))
 
     /** Also when coming back from the settings */
     fun load() {
@@ -93,9 +114,11 @@ class PresenceViewModel @Inject constructor(
         }
     }
 
-    fun enable() = run(R.string.presence_enabled) { homePresence.enable() }
+    fun enable() = run(R.string.presence_enabled) { inHome { homePresence.enable(it) } }
 
-    fun remove(phone: Phone) = run(R.string.presence_removed) { homePresence.remove(phone.installationId) }
+    fun remove(phone: Phone) = run(R.string.presence_removed) {
+        inHome { homePresence.remove(it, phone.installationId) }
+    }
 
     fun consumeMessage() {
         _uiState.value = _uiState.value.copy(message = null)
@@ -106,7 +129,7 @@ class PresenceViewModel @Inject constructor(
 @Composable
 fun PresenceCard(onMessage: suspend (String) -> Unit, viewModel: PresenceViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val home by viewModel.home.collectAsStateWithLifecycle(initialValue = null)
+    val watchedHomes by viewModel.watchedHomes.collectAsStateWithLifecycle(initialValue = emptyList())
     val context = LocalContext.current
     var showDisclosure by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
@@ -135,6 +158,9 @@ fun PresenceCard(onMessage: suspend (String) -> Unit, viewModel: PresenceViewMod
     }
 
     val phones = uiState.presence?.phones.orEmpty()
+    fun isThisPhone(phone: Phone) = watchedHomes.any { it.installationId == phone.installationId }
+    // Whose each one is, once there are phones of several people
+    val showOwner = phones.distinctBy { it.username }.size > 1
     SettingsCard(
         title = stringResource(R.string.presence_title),
         text = stringResource(
@@ -148,18 +174,19 @@ fun PresenceCard(onMessage: suspend (String) -> Unit, viewModel: PresenceViewMod
         phones.forEach { phone ->
             PhoneRow(
                 phone = phone,
-                isThisPhone = phone.installationId == home?.installationId,
+                isThisPhone = isThisPhone(phone),
+                showOwner = showOwner,
                 enabled = !uiState.isWorking,
                 onRemove = { viewModel.remove(phone) }
             )
         }
         val risk = uiState.sleepRisk
-        if (risk != null && phones.any { it.installationId == home?.installationId }) {
+        if (risk != null && phones.any(::isThisPhone)) {
             SleepWarning(risk, onOpenSettings = { openAppSettings(context) })
         }
         if (uiState.isWorking) {
             CircularProgressIndicator(Modifier.size(24.dp))
-        } else if (uiState.presence != null && phones.none { it.installationId == home?.installationId }) {
+        } else if (uiState.presence != null && phones.none(::isThisPhone)) {
             OutlinedButton(onClick = {
                 if (HomePresence.hasPermissions(context)) viewModel.enable() else showDisclosure = true
             }) { Text(stringResource(R.string.presence_add)) }
@@ -235,13 +262,16 @@ private fun SleepWarning(risk: SleepRisk, onOpenSettings: () -> Unit) {
 }
 
 @Composable
-private fun PhoneRow(phone: Phone, isThisPhone: Boolean, enabled: Boolean, onRemove: () -> Unit) {
+private fun PhoneRow(phone: Phone, isThisPhone: Boolean, showOwner: Boolean, enabled: Boolean, onRemove: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(
                 if (isThisPhone) stringResource(R.string.presence_this_phone, phone.name) else phone.name,
                 style = MaterialTheme.typography.bodyLarge
             )
+            if (showOwner) {
+                Text(phone.username, style = MaterialTheme.typography.bodyMedium)
+            }
             // "2026-12-29T13:05:00.123" → "29/12 13:05"
             val date = phone.seenAt.substringBefore('T').split('-').drop(1).reversed().joinToString("/")
             val time = phone.seenAt.substringAfter('T').take(5)
@@ -258,12 +288,14 @@ private fun PhoneRow(phone: Phone, isThisPhone: Boolean, enabled: Boolean, onRem
                 )
             }
         }
-        IconButton(onClick = onRemove, enabled = enabled) {
-            Icon(
-                painterResource(R.drawable.ic_delete),
-                contentDescription = stringResource(R.string.presence_remove, phone.name),
-                tint = MaterialTheme.colorScheme.error
-            )
+        if (phone.removable) {
+            IconButton(onClick = onRemove, enabled = enabled) {
+                Icon(
+                    painterResource(R.drawable.ic_delete),
+                    contentDescription = stringResource(R.string.presence_remove, phone.name),
+                    tint = MaterialTheme.colorScheme.error
+                )
+            }
         }
     }
 }

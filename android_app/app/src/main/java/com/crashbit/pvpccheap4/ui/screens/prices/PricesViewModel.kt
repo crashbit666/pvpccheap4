@@ -3,9 +3,11 @@ package com.crashbit.pvpccheap4.ui.screens.prices
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.crashbit.pvpccheap4.data.model.PriceData
+import com.crashbit.pvpccheap4.data.repository.HomeRepository
 import com.crashbit.pvpccheap4.data.repository.PriceRepository
 import com.crashbit.pvpccheap4.data.repository.Result
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,7 +27,8 @@ data class PricesUiState(
 
 @HiltViewModel
 class PricesViewModel @Inject constructor(
-    private val priceRepository: PriceRepository
+    private val priceRepository: PriceRepository,
+    homeRepository: HomeRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PricesUiState())
@@ -35,12 +38,24 @@ class PricesViewModel @Inject constructor(
         private const val CHEAPEST_HOURS_COUNT = 5
     }
 
+    private var loadingToday: Job? = null
+    private var loadingTomorrow: Job? = null
+
     init {
         loadTodayPrices()
+        // Each home has its zone and its tariff
+        viewModelScope.launch {
+            homeRepository.switches.collect {
+                _uiState.value = PricesUiState()
+                loadTodayPrices()
+                loadTomorrowPrices()
+            }
+        }
     }
 
     fun loadTodayPrices() {
-        viewModelScope.launch {
+        loadingToday?.cancel()
+        loadingToday = viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
 
             when (val result = priceRepository.getPricesToday()) {
@@ -69,7 +84,8 @@ class PricesViewModel @Inject constructor(
     }
 
     fun loadTomorrowPrices() {
-        viewModelScope.launch {
+        loadingTomorrow?.cancel()
+        loadingTomorrow = viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
 
             when (val result = priceRepository.getPricesTomorrow()) {

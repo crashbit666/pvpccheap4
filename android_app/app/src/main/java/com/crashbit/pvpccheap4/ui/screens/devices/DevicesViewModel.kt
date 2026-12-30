@@ -6,16 +6,23 @@ import androidx.lifecycle.viewModelScope
 import com.crashbit.pvpccheap4.R
 import com.crashbit.pvpccheap4.data.model.Alert
 import com.crashbit.pvpccheap4.data.model.Device
+import com.crashbit.pvpccheap4.data.model.HomeInfo
 import com.crashbit.pvpccheap4.data.model.Integration
 import com.crashbit.pvpccheap4.data.model.ProviderStatus
 import com.crashbit.pvpccheap4.data.model.Savings
 import com.crashbit.pvpccheap4.data.repository.DeviceRepository
+import com.crashbit.pvpccheap4.data.repository.HomeRepository
 import com.crashbit.pvpccheap4.data.repository.Result
+import com.crashbit.pvpccheap4.ui.screens.homes.displayName
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -40,14 +47,60 @@ data class DevicesUiState(
 @HiltViewModel
 class DevicesViewModel @Inject constructor(
     private val deviceRepository: DeviceRepository,
+    private val homeRepository: HomeRepository,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
+
+    // A background state refresh takes seconds (the backend asks Meross for every
+    // device); one started before or during a toggle would bring back the old state
+    // and flip the switch back. Each toggle bumps the version so those are dropped.
+    private var deviceStateVersion = 0
+    private var togglesInFlight = 0
 
     private val _uiState = MutableStateFlow(DevicesUiState())
     val uiState: StateFlow<DevicesUiState> = _uiState.asStateFlow()
 
-    fun loadAll() {
+    private var loading: Job? = null
+
+    /** The home on screen; null until the homes are loaded */
+    val home: StateFlow<HomeInfo?> =
+        homeRepository.current.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** The user's own homes: a device can go to any of them */
+    val ownHomes: StateFlow<List<HomeInfo>> = homeRepository.homes
+        .map { homes -> homes.filter { it.isOwner } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    init {
         viewModelScope.launch {
+            homeRepository.switches.collect {
+                deviceStateVersion++ // drops the states of the other home still on their way
+                _uiState.value = DevicesUiState()
+                loadAll()
+            }
+        }
+    }
+
+    /** Saves what the device's dialog changed: its power, and its home when it is another one */
+    fun saveDevice(device: Device, watts: Int, home: HomeInfo?) {
+        if (watts != (device.powerWatts ?: 0)) setDevicePower(device, watts)
+        if (home == null || home.id == this.home.value?.id) return
+        viewModelScope.launch {
+            when (val result = homeRepository.moveDevice(device.id, home)) {
+                is Result.Error -> _uiState.value = _uiState.value.copy(error = result.message)
+                else -> {
+                    _uiState.value = _uiState.value.copy(
+                        syncMessage = context.getString(R.string.home_device_moved, device.name, home.displayName(context))
+                    )
+                    loadAll()
+                }
+            }
+        }
+    }
+
+    fun loadAll() {
+        loading?.cancel()
+        loading = viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null, isConnectionError = false)
 
             // Load integrations
@@ -166,11 +219,6 @@ class DevicesViewModel @Inject constructor(
         }
     }
 
-    // A background state refresh takes seconds (the backend asks Meross for every
-    // device); one started before or during a toggle would bring back the old state
-    // and flip the switch back. Each toggle bumps the version so those are dropped.
-    private var deviceStateVersion = 0
-    private var togglesInFlight = 0
 
     fun toggleDevice(device: Device) {
         deviceStateVersion++

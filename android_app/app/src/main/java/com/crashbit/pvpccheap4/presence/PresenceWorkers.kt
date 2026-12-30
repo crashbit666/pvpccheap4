@@ -31,28 +31,31 @@ private fun homePresence(context: Context): HomePresence =
 /** Sends "home" or "away" to the server, as soon as there is network */
 class PresenceReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): Result =
-        if (homePresence(applicationContext).report(inputData.getBoolean(AT_HOME, true))) Result.success()
+    override suspend fun doWork(): Result {
+        val installationId = inputData.getString(INSTALLATION_ID) ?: return Result.success()
+        return if (homePresence(applicationContext).report(installationId, inputData.getBoolean(AT_HOME, true))) Result.success()
         else Result.retry()
+    }
 
     companion object {
         private const val WORK_NAME = "presence-report"
+        private const val INSTALLATION_ID = "installation_id"
         private const val AT_HOME = "at_home"
 
-        /** Only the last crossing counts: it replaces one that could not be sent yet */
-        fun enqueue(context: Context, atHome: Boolean) {
+        /** Only the last crossing of each home counts: it replaces one that could not be sent yet */
+        fun enqueue(context: Context, installationId: String, atHome: Boolean) {
             val request = OneTimeWorkRequestBuilder<PresenceReportWorker>()
-                .setInputData(workDataOf(AT_HOME to atHome))
+                .setInputData(workDataOf(INSTALLATION_ID to installationId, AT_HOME to atHome))
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                 .setBackoffCriteria(BackoffPolicy.LINEAR, 30, TimeUnit.SECONDS)
                 .build()
-            WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, request)
+            WorkManager.getInstance(context).enqueueUniqueWork("$WORK_NAME-$installationId", ExistingWorkPolicy.REPLACE, request)
         }
     }
 }
 
-/** Every hour sets the geofence again, in case Android dropped it */
+/** Every hour sets the geofences again, in case Android dropped them */
 class PresenceRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {

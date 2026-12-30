@@ -1,5 +1,8 @@
 package com.crashbit.pvpccheap4.ui.screens.rules
 
+import com.crashbit.pvpccheap4.data.model.HomeInfo
+import com.crashbit.pvpccheap4.data.repository.HomeRepository
+import com.crashbit.pvpccheap4.ui.screens.homes.HomeDropdown
 import com.crashbit.pvpccheap4.ui.formatPrice
 import com.crashbit.pvpccheap4.R
 import androidx.compose.ui.res.painterResource
@@ -83,7 +86,10 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 data class AddRuleUiState(
@@ -112,6 +118,7 @@ class AddRuleViewModel @AssistedInject constructor(
     @Assisted private val ruleId: Int?,
     private val deviceRepository: DeviceRepository,
     private val authRepository: AuthRepository,
+    private val homeRepository: HomeRepository,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -123,9 +130,28 @@ class AddRuleViewModel @AssistedInject constructor(
     private val _uiState = MutableStateFlow(AddRuleUiState(isLoadingRule = ruleId != null))
     val uiState: StateFlow<AddRuleUiState> = _uiState.asStateFlow()
 
+    private var loadingDevices: Job? = null
+
     init {
         loadDevices()
         if (ruleId != null) loadRule(ruleId) else loadAccount()
+        viewModelScope.launch {
+            homeRepository.switches.collect {
+                _uiState.value = _uiState.value.copy(devices = emptyList(), isLoadingDevices = true, account = null)
+                loadDevices()
+                loadAccount()
+            }
+        }
+    }
+
+    val homes: StateFlow<List<HomeInfo>> =
+        homeRepository.homes.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val home: StateFlow<HomeInfo?> =
+        homeRepository.current.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** The rule goes to the home of its device: the list behind shows that home too */
+    fun selectHome(home: HomeInfo) {
+        viewModelScope.launch { homeRepository.select(home.id) }
     }
 
     private fun loadAccount() {
@@ -182,7 +208,8 @@ class AddRuleViewModel @AssistedInject constructor(
     }
 
     private fun loadDevices() {
-        viewModelScope.launch {
+        loadingDevices?.cancel()
+        loadingDevices = viewModelScope.launch {
             when (val result = deviceRepository.getDevices()) {
                 is Result.Success -> {
                     _uiState.value = _uiState.value.copy(
@@ -493,6 +520,8 @@ fun AddRuleScreen(
         }
     }
 
+    val homes by viewModel.homes.collectAsStateWithLifecycle()
+    val home by viewModel.home.collectAsStateWithLifecycle()
     val isEditing = uiState.editingRule != null || uiState.isLoadingRule
     // Resolved here because the default rule name is built in a click handler
     val selectedTypeName = stringResource(selectedRuleType.displayName)
@@ -612,6 +641,21 @@ fun AddRuleScreen(
             )
 
             Spacer(modifier = Modifier.height(24.dp))
+
+            if (!isEditing && homes.size > 1) {
+                HomeDropdown(
+                    homes = homes,
+                    selected = home,
+                    onSelect = {
+                        if (it.id != home?.id) {
+                            selectedDevice = null
+                            viewModel.selectHome(it)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+            }
 
             // Device selector
             Text(

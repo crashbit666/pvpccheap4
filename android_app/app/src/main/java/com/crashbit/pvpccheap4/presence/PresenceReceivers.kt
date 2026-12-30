@@ -6,15 +6,20 @@ import android.content.Intent
 import com.google.android.gms.location.Geofence
 import com.google.android.gms.location.GeofencingEvent
 
-/** The phone crossed the circle around home (or Android says on which side it is) */
+/** The phone crossed the circle around a home (or Android says on which side it is) */
 class GeofenceReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val event = GeofencingEvent.fromIntent(intent) ?: return
         // On an error (location switched off) the hourly refresh sets the geofence again
         if (event.hasError()) return
-        when (event.geofenceTransition) {
-            Geofence.GEOFENCE_TRANSITION_ENTER -> PresenceReportWorker.enqueue(context, atHome = true)
-            Geofence.GEOFENCE_TRANSITION_EXIT -> PresenceReportWorker.enqueue(context, atHome = false)
+        val atHome = when (event.geofenceTransition) {
+            Geofence.GEOFENCE_TRANSITION_ENTER -> true
+            Geofence.GEOFENCE_TRANSITION_EXIT -> false
+            else -> return
+        }
+        // Each home has its geofence, with the id of this phone in that home
+        event.triggeringGeofences.orEmpty().forEach {
+            PresenceReportWorker.enqueue(context, it.requestId, atHome)
         }
     }
 }

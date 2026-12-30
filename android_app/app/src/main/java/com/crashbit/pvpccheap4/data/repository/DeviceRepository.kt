@@ -41,9 +41,10 @@ class DeviceRepository @Inject constructor(
         }
     }
 
-    suspend fun getAlerts(since: String? = null): Result<List<Alert>> {
+    /** Of the selected home, or of [homeId] */
+    suspend fun getAlerts(since: String? = null, homeId: Int? = null): Result<List<Alert>> {
         return try {
-            val response = apiService.getAlerts(since)
+            val response = apiService.getAlerts(since, homeId)
             if (response.isSuccessful && response.body() != null) {
                 Result.Success(response.body()!!)
             } else {

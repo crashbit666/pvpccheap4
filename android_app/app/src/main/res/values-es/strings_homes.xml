@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_label">Casa</string>
+    <string name="home_default_name">Mi casa</string>
+    <string name="home_name_of">Casa de %1$s</string>
+    <string name="home_change">Cambiar de casa</string>
+    <string name="home_shared_by">Compartida por %1$s · %2$s</string>
+    <string name="home_more_title">Otra casa</string>
+    <string name="home_more_text">Entra en una con el código que te han dado, o añade otra tuya: cada una tiene sus dispositivos, reglas, móviles, zona y tarifa.</string>
+    <string name="home_have_code">Tengo un código</string>
+    <string name="home_add">Añadir una casa</string>
+    <string name="home_add_text">Por ejemplo, la segunda residencia o la casa de tus padres.</string>
+    <string name="home_name">Nombre</string>
+    <string name="home_code">Código</string>
+    <string name="home_join">Entrar</string>
+    <string name="home_join_text">El propietario de la casa lo encuentra en Cuenta › Casas y personas › Invitar. Quienes la comparten ven el nombre de usuario de los demás y si sus móviles están en casa o fuera.</string>
+    <string name="home_save">Guardar</string>
+    <string name="home_rename">Cambiar el nombre</string>
+    <string name="home_invite">Invitar</string>
+    <string name="home_invite_title">Código de invitación</string>
+    <string name="home_invite_text">Sirve una sola vez, hasta el %1$s. Quien entre podrá usar los dispositivos y las reglas, pero no tus cuentas de los fabricantes, la tarifa ni el plan.</string>
+    <string name="home_invite_send">Enviar</string>
+    <string name="home_invite_message">Entra en «%1$s» en PVPC Cheap: en la app, abre Cuenta › Casas y personas › Tengo un código y escribe %2$s. Sirve hasta el %3$s.</string>
+    <string name="home_remove_member">Quitar a %1$s</string>
+    <string name="home_remove_member_title">¿Quitar a %1$s?</string>
+    <string name="home_remove_member_text">Dejará de ver «%1$s» y sus móviles dejarán de contar. Las reglas que haya creado se quedan.</string>
+    <string name="home_remove_member_confirm">Quitar</string>
+    <string name="home_leave">Salir de esta casa</string>
+    <string name="home_leave_title">¿Salir de «%1$s»?</string>
+    <string name="home_leave_text">Dejarás de ver sus dispositivos y reglas, y tus móviles dejarán de contar. Para volver necesitarás otro código.</string>
+    <string name="home_delete">Eliminar</string>
+    <string name="home_delete_title">¿Eliminar «%1$s»?</string>
+    <string name="home_delete_text">No se puede deshacer. Las personas con quienes la compartes dejarán de verla.</string>
+    <string name="home_created">Casa añadida</string>
+    <string name="home_deleted">Casa eliminada</string>
+    <string name="home_joined">Hecho: ya estás dentro</string>
+    <string name="home_left">Has salido de la casa</string>
+    <string name="home_member_removed">Hecho: ya no tiene acceso</string>
+    <string name="home_devices_go_here">Los dispositivos que se encuentren irán a esta casa. Después puedes mover cada uno a otra.</string>
+    <string name="home_move_text">Sus reglas van con él y seguirán la zona y la tarifa de esa casa.</string>
+    <string name="home_device_moved">%1$s ya está en «%2$s»</string>
+    <string name="home_no_devices">No hay dispositivos en esta casa. Para traer uno de otra, ve a esa casa, toca el dispositivo y elige esta. Los nuevos aparecen aquí al tocar el icono de sincronizar.</string>
+    <string name="home_no_devices_shared">El propietario de esta casa todavía no ha añadido dispositivos.</string>
+    <string name="home_error_load">No se han podido cargar tus casas</string>
+    <string name="home_error_save">No se ha podido guardar el cambio</string>
+    <string name="home_error_too_many">No puedes tener más casas</string>
+    <string name="home_error_not_empty">Primero mueve sus dispositivos a otra casa</string>
+    <string name="home_error_invite">No se ha podido crear el código</string>
+    <string name="home_error_join">No se ha podido entrar en la casa</string>
+    <string name="home_error_code">Ese código no es correcto o ha caducado. Pide uno nuevo.</string>
+    <string name="home_error_already_in">Ya estás en esa casa, o está llena</string>
+    <string name="home_error_move">No se ha podido mover el dispositivo</string>
+    <plurals name="home_devices">
+        <item quantity="one">%1$d dispositivo</item>
+        <item quantity="many">%1$d dispositivos</item>
+        <item quantity="other">%1$d dispositivos</item>
+    </plurals>
+    <plurals name="home_shared_with">
+        <item quantity="one">Compartida con %1$d persona</item>
+        <item quantity="many">Compartida con %1$d personas</item>
+        <item quantity="other">Compartida con %1$d personas</item>
+    </plurals>
+</resources>

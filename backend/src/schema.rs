@@ -12,6 +12,7 @@ diesel::table! {
         is_on -> Bool,
         power_watts -> Nullable<Int4>,
         measures_power -> Nullable<Bool>,
+        home_id -> Int4,
     }
 }
 
@@ -69,10 +70,38 @@ diesel::table! {
         is_premium -> Bool,
         email -> Nullable<Text>,
         email_verified -> Bool,
-        zone -> Text,
         premium_until -> Nullable<Timestamp>,
+    }
+}
+
+diesel::table! {
+    homes (id) {
+        id -> Int4,
+        owner_id -> Int4,
+        name -> Text,
+        zone -> Text,
         tariff -> Text,
         tariff_margin -> Float8,
+        created_at -> Timestamp,
+    }
+}
+
+diesel::table! {
+    home_members (home_id, user_id) {
+        home_id -> Int4,
+        user_id -> Int4,
+        joined_at -> Timestamp,
+    }
+}
+
+diesel::table! {
+    home_invites (id) {
+        id -> Int4,
+        home_id -> Int4,
+        code_hash -> Text,
+        created_at -> Timestamp,
+        expires_at -> Timestamp,
+        used_at -> Nullable<Timestamp>,
     }
 }
 
@@ -111,13 +140,13 @@ diesel::table! {
         at_home -> Bool,
         seen_at -> Timestamp,
         away_since -> Nullable<Timestamp>,
+        home_id -> Int4,
     }
 }
 
 diesel::table! {
     automation_rules (id) {
         id -> Int4,
-        user_id -> Int4,
         device_id -> Int4,
         name -> Text,
         rule_type -> Text,
@@ -128,6 +157,7 @@ diesel::table! {
         created_at -> Timestamp,
         updated_at -> Timestamp,
         last_triggered_at -> Nullable<Timestamp>,
+        home_id -> Int4,
     }
 }
 
@@ -169,7 +199,12 @@ diesel::joinable!(user_integrations -> users (user_id));
 diesel::joinable!(user_tokens -> users (user_id));
 diesel::joinable!(subscriptions -> users (user_id));
 diesel::joinable!(phones -> users (user_id));
-diesel::joinable!(automation_rules -> users (user_id));
+diesel::joinable!(phones -> homes (home_id));
+diesel::joinable!(homes -> users (owner_id));
+diesel::joinable!(home_members -> homes (home_id));
+diesel::joinable!(home_members -> users (user_id));
+diesel::joinable!(home_invites -> homes (home_id));
+diesel::joinable!(devices -> homes (home_id));
 diesel::joinable!(automation_rules -> devices (device_id));
 diesel::joinable!(rule_executions -> automation_rules (rule_id));
 diesel::joinable!(scheduled_executions -> automation_rules (rule_id));
@@ -177,6 +212,10 @@ diesel::joinable!(scheduled_executions -> automation_rules (rule_id));
 diesel::allow_tables_to_appear_in_same_query!(
     automation_rules,
     devices,
+    home_invites,
+    home_members,
+    homes,
+    phones,
     power_readings,
     prices,
     rule_executions,

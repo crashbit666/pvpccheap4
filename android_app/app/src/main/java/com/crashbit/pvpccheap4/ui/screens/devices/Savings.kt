@@ -1,5 +1,7 @@
 package com.crashbit.pvpccheap4.ui.screens.devices
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,6 +32,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.crashbit.pvpccheap4.R
 import com.crashbit.pvpccheap4.data.model.Device
+import com.crashbit.pvpccheap4.data.model.HomeInfo
+import com.crashbit.pvpccheap4.ui.screens.homes.HomeDropdown
 import com.crashbit.pvpccheap4.data.model.Savings
 import java.util.Locale
 import kotlin.math.abs
@@ -139,10 +143,14 @@ fun SavingsCard(savings: Savings) {
 @Composable
 fun DevicePowerDialog(
     device: Device,
+    /** Where it can go; with only one there is nothing to choose */
+    homes: List<HomeInfo>,
+    currentHome: HomeInfo?,
     onDismiss: () -> Unit,
-    onSave: (watts: Int) -> Unit
+    onSave: (watts: Int, home: HomeInfo?) -> Unit
 ) {
     var text by remember { mutableStateOf(device.powerWatts?.toString() ?: "") }
+    var home by remember { mutableStateOf(currentHome) }
     val watts = text.trim().toIntOrNull()
     val valid = text.isBlank() || (watts != null && watts in 1..100_000)
 
@@ -150,7 +158,7 @@ fun DevicePowerDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.devices_power_title, device.name)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     stringResource(R.string.devices_power_text),
                     style = MaterialTheme.typography.bodyMedium
@@ -177,10 +185,16 @@ fun DevicePowerDialog(
                         SuggestionChip(onClick = { text = w.toString() }, label = { Text("${stringResource(name)} · $w W") })
                     }
                 }
+                if (homes.size > 1) {
+                    HomeDropdown(homes, home, onSelect = { home = it }, modifier = Modifier.fillMaxWidth())
+                    if (home?.id != currentHome?.id) {
+                        Text(stringResource(R.string.home_move_text), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(watts ?: 0) }, enabled = valid) { Text(stringResource(R.string.devices_save)) }
+            TextButton(onClick = { onSave(watts ?: 0, home) }, enabled = valid) { Text(stringResource(R.string.devices_save)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.devices_cancel)) } }
     )

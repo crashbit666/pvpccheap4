@@ -18,12 +18,7 @@ pub struct User {
     pub is_premium: bool,
     pub email: Option<String>,
     pub email_verified: bool,
-    pub zone: String,
     pub premium_until: Option<NaiveDateTime>,
-    /// crate::services::tariff::Kind
-    pub tariff: String,
-    /// €/kWh the retailer adds to an indexed tariff
-    pub tariff_margin: f64,
 }
 
 #[derive(Queryable, Selectable, Insertable, Serialize, Deserialize, Debug, Clone)]
@@ -84,6 +79,7 @@ pub struct Device {
     pub power_watts: Option<i32>,
     /// Whether the plug reports its power; None until asked
     pub measures_power: Option<bool>,
+    pub home_id: i32,
 }
 
 #[derive(Insertable, Debug)]
@@ -167,7 +163,6 @@ impl RuleAction {
 #[diesel(table_name = crate::schema::automation_rules)]
 pub struct AutomationRule {
     pub id: i32,
-    pub user_id: i32,
     pub device_id: i32,
     pub name: String,
     pub rule_type: String,
@@ -178,6 +173,8 @@ pub struct AutomationRule {
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
     pub last_triggered_at: Option<NaiveDateTime>,
+    /// Its device's (a foreign key moves it along)
+    pub home_id: i32,
 }
 
 impl AutomationRule {
@@ -193,7 +190,7 @@ impl AutomationRule {
 #[derive(Insertable, Debug)]
 #[diesel(table_name = crate::schema::automation_rules)]
 pub struct NewAutomationRule {
-    pub user_id: i32,
+    pub home_id: i32,
     pub device_id: i32,
     pub name: String,
     pub rule_type: String,

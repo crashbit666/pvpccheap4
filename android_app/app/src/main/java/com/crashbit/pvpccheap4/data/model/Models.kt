@@ -53,7 +53,52 @@ data class Account(
     val premiumUntil: String? = null,
     /** Rules allowed without the paid plan */
     @SerialName("free_rules")
-    val freeRules: Int = 4
+    val freeRules: Int = 4,
+    /** False in a home somebody else shares: its owner manages the zone, tariff and plan */
+    @SerialName("is_home_owner")
+    val isHomeOwner: Boolean = true
+)
+
+// Home models
+/** A place with its devices, rules, phones, zone and tariff */
+@Serializable
+data class HomeInfo(
+    val id: Int,
+    /** Empty until somebody names it */
+    val name: String = "",
+    @SerialName("is_owner")
+    val isOwner: Boolean = true,
+    /** The owner's user name */
+    val owner: String = "",
+    val zone: String = "peninsula",
+    /** How many it has */
+    val devices: Int = 0,
+    /** The people it is shared with, without the owner */
+    val members: List<HomeMember> = emptyList()
+)
+
+@Serializable
+data class HomeMember(
+    @SerialName("user_id")
+    val userId: Int,
+    val username: String
+)
+
+@Serializable
+data class HomeRequest(val name: String)
+
+@Serializable
+data class JoinHomeRequest(val code: String)
+
+@Serializable
+data class HomeId(val id: Int)
+
+@Serializable
+data class HomeInvite(
+    val code: String,
+    /** Local time ("2026-12-29T13:05:00") */
+    @SerialName("expires_at")
+    val expiresAt: String
 )
 
 @Serializable
@@ -209,7 +254,10 @@ data class DeviceUsage(
 @Serializable
 data class UpdateDeviceRequest(
     @SerialName("power_watts")
-    val powerWatts: Int? = null
+    val powerWatts: Int? = null,
+    /** Moves it, with its rules, to another home of the user */
+    @SerialName("home_id")
+    val homeId: Int? = null
 )
 
 @Serializable
@@ -244,6 +292,10 @@ data class Phone(
     @SerialName("installation_id")
     val installationId: String,
     val name: String,
+    /** Whose it is */
+    val username: String = "",
+    /** Theirs, or they own the home */
+    val removable: Boolean = true,
     @SerialName("at_home")
     val atHome: Boolean,
     /** Last time it reported, local ("2026-12-29T13:05:00") */

@@ -127,4 +127,29 @@ class ModelsJsonTest {
         // Left out when it is off, as the other options
         assertFalse("only_home" in json.encodeToString(RuleConfig(cheapestHours = 6)))
     }
+
+    @Test
+    fun homesFromTheServer() {
+        val homes = json.decodeFromString<List<HomeInfo>>(
+            """[{"id": 1, "name": "", "is_owner": true, "owner": "joel", "zone": "peninsula", "devices": 3,
+                 "members": [{"user_id": 5, "username": "anna"}]},
+                {"id": 9, "name": "Platja", "is_owner": false, "owner": "pere", "zone": "balears",
+                 "devices": 0, "members": []}]"""
+        )
+        assertEquals("anna", homes[0].members.single().username)
+        assertEquals(3, homes[0].devices)
+        assertFalse(homes[1].isOwner)
+    }
+
+    @Test
+    fun movingADeviceDoesNotTouchItsPower() {
+        val sent = json.parseToJsonElement(json.encodeToString(UpdateDeviceRequest(homeId = 9))).jsonObject
+        assertEquals(setOf("home_id"), sent.keys)
+    }
+
+    @Test
+    fun accountOfAnOlderServerOwnsItsHome() {
+        val account = json.decodeFromString<Account>("""{"id": 1, "username": "joel", "is_premium": false}""")
+        assertTrue(account.isHomeOwner)
+    }
 }

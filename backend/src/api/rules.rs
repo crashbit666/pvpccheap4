@@ -3,10 +3,10 @@ use crate::{
     integrations::ProviderRegistry,
     lang::Lang,
     models::{AutomationRule, NewAutomationRule, RuleExecution},
-    schema::{automation_rules, devices, rule_executions, user_integrations},
+    schema::{automation_rules, devices, homes, rule_executions, user_integrations},
     services::{
-        auth::Claims,
         automation_engine::AutomationEngine,
+        homes::HomeAccess,
         premium,
         presence::{EmptyHomes, MAX_AWAY_HOURS},
         rule_assistant::{self, AssistantError, DailyLimit, DeviceInfo, Draft},
@@ -257,7 +257,7 @@ pub struct UpdateRuleRequest {
 #[derive(Serialize)]
 pub struct RuleResponse {
     pub id: i32,
-    pub user_id: i32,
+    pub home_id: i32,
     pub device_id: i32,
     pub device_name: String,
     pub name: String,
@@ -278,7 +278,7 @@ impl RuleResponse {
         let paused = empty.pauses(&rule);
         RuleResponse {
             id: rule.id,
-            user_id: rule.user_id,
+            home_id: rule.home_id,
             device_id: rule.device_id,
             device_name,
             name: rule.name,
@@ -310,23 +310,18 @@ pub struct ExecutionResponse {
 // Endpoints
 // ============================================================================
 
-/// List all automation rules for the authenticated user
+/// List all automation rules of the home
 #[get("")]
-pub async fn list_rules(pool: web::Data<DbPool>, claims: Claims) -> impl Responder {
+pub async fn list_rules(pool: web::Data<DbPool>, home: HomeAccess) -> impl Responder {
     let mut conn = match pool.get() {
         Ok(c) => c,
         Err(_) => return HttpResponse::InternalServerError().body("Database connection error"),
     };
 
-    let user_id: i32 = match claims.sub.parse() {
-        Ok(id) => id,
-        Err(_) => return HttpResponse::BadRequest().body("Invalid user ID"),
-    };
-
     // Get rules with device names
     let results: Vec<(AutomationRule, String)> = match automation_rules::table
         .inner_join(devices::table)
-        .filter(automation_rules::user_id.eq(user_id))
+        .filter(automation_rules::home_id.eq(home.home_id))
         .select((AutomationRule::as_select(), devices::name))
         .order((automation_rules::priority.asc(), automation_rules::id.asc())) // id breaks ties: stable list
         .load(&mut conn)
@@ -348,7 +343,7 @@ pub async fn list_rules(pool: web::Data<DbPool>, claims: Claims) -> impl Respond
 #[get("/{rule_id}")]
 pub async fn get_rule(
     pool: web::Data<DbPool>,
-    claims: Claims,
+    home: HomeAccess,
     path: web::Path<i32>,
 ) -> impl Responder {
     let rule_id = path.into_inner();
@@ -357,15 +352,10 @@ pub async fn get_rule(
         Err(_) => return HttpResponse::InternalServerError().body("Database connection error"),
     };
 
-    let user_id: i32 = match claims.sub.parse() {
-        Ok(id) => id,
-        Err(_) => return HttpResponse::BadRequest().body("Invalid user ID"),
-    };
-
     let result: Option<(AutomationRule, String)> = automation_rules::table
         .inner_join(devices::table)
         .filter(automation_rules::id.eq(rule_id))
-        .filter(automation_rules::user_id.eq(user_id))
+        .filter(automation_rules::home_id.eq(home.home_id))
         .select((AutomationRule::as_select(), devices::name))
         .first(&mut conn)
         .optional()
@@ -384,17 +374,12 @@ pub async fn get_rule(
 #[post("")]
 pub async fn create_rule(
     pool: web::Data<DbPool>,
-    claims: Claims,
+    home: HomeAccess,
     body: web::Json<CreateRuleRequest>,
 ) -> impl Responder {
     let mut conn = match pool.get() {
         Ok(c) => c,
         Err(_) => return HttpResponse::InternalServerError().body("Database connection error"),
-    };
-
-    let user_id: i32 = match claims.sub.parse() {
-        Ok(id) => id,
-        Err(_) => return HttpResponse::BadRequest().body("Invalid user ID"),
     };
 
     // Validate rule_type
@@ -424,23 +409,26 @@ pub async fn create_rule(
         return HttpResponse::BadRequest().body(e);
     }
 
-    // Verify device belongs to user
-    let device_belongs_to_user = devices::table
-        .inner_join(user_integrations::table)
+    // The device has to be in this home
+    let device_in_home = devices::table
         .filter(devices::id.eq(body.device_id))
-        .filter(user_integrations::user_id.eq(user_id))
+        .filter(devices::home_id.eq(home.home_id))
         .select(devices::id)
         .first::<i32>(&mut conn)
         .is_ok();
 
-    if !device_belongs_to_user {
+    if !device_in_home {
         return HttpResponse::NotFound().body("Device not found");
     }
 
-    // The free plan has a few rules; more need the paid plan
-    if !premium::user_has_premium(&mut conn, user_id) {
+    // The free plan has a few rules, among all the owner's homes; more need
+    // their paid plan, which covers everybody in the home
+    if !premium::user_has_premium(&mut conn, home.owner_id) {
+        let owned = homes::table
+            .filter(homes::owner_id.eq(home.owner_id))
+            .select(homes::id);
         let rules: i64 = automation_rules::table
-            .filter(automation_rules::user_id.eq(user_id))
+            .filter(automation_rules::home_id.eq_any(owned))
             .count()
             .get_result(&mut conn)
             .unwrap_or(0);
@@ -452,7 +440,7 @@ pub async fn create_rule(
 
     // Create the rule
     let new_rule = NewAutomationRule {
-        user_id,
+        home_id: home.home_id,
         device_id: body.device_id,
         name: body.name.clone(),
         rule_type: body.rule_type.clone(),
@@ -537,12 +525,9 @@ pub async fn draft_rule(
     req: HttpRequest,
     pool: web::Data<DbPool>,
     limit: web::Data<DailyLimit>,
-    claims: Claims,
+    home: HomeAccess,
     body: web::Json<DraftRuleRequest>,
 ) -> impl Responder {
-    let Ok(user_id) = claims.sub.parse::<i32>() else {
-        return HttpResponse::BadRequest().body("Invalid user ID");
-    };
     let text = body.text.trim();
     if text.is_empty() || text.chars().count() > rule_assistant::MAX_TEXT_CHARS {
         return HttpResponse::BadRequest().body(format!(
@@ -555,14 +540,14 @@ pub async fn draft_rule(
         let Ok(mut conn) = pool.get() else {
             return HttpResponse::InternalServerError().body("Database connection error");
         };
-        if !premium::user_has_premium(&mut conn, user_id) {
+        if !premium::user_has_premium(&mut conn, home.owner_id) {
             return HttpResponse::PaymentRequired()
                 .body("Rules written in plain words need the paid plan");
         }
-        let local_now = crate::zones::of_user(&mut conn, user_id).now();
+        let local_now = crate::zones::of_home(&mut conn, home.home_id).now();
         let devices = devices::table
             .inner_join(user_integrations::table)
-            .filter(user_integrations::user_id.eq(user_id))
+            .filter(devices::home_id.eq(home.home_id))
             .filter(user_integrations::is_active.eq(true))
             .select((devices::id, devices::name, devices::measures_power))
             .load::<(i32, String, Option<bool>)>(&mut conn)
@@ -583,7 +568,7 @@ pub async fn draft_rule(
         return HttpResponse::ServiceUnavailable()
             .body("Rules written in plain words are not available");
     }
-    if !limit.take(user_id, crate::time::today()) {
+    if !limit.take(home.user_id, crate::time::today()) {
         return HttpResponse::TooManyRequests().body("Daily limit reached");
     }
 
@@ -595,7 +580,7 @@ pub async fn draft_rule(
                 .body("Rules written in plain words are not available");
         }
         Err(AssistantError::Service(e)) => {
-            log::warn!("Rule draft failed for user {}: {}", user_id, e);
+            log::warn!("Rule draft failed for user {}: {}", home.user_id, e);
             return HttpResponse::BadGateway().body("The assistant did not answer");
         }
     };
@@ -606,7 +591,7 @@ pub async fn draft_rule(
         });
     }
     if let Err(e) = check_draft(&draft, &devices) {
-        log::info!("Rule draft for user {} not valid: {}", user_id, e);
+        log::info!("Rule draft for user {} not valid: {}", home.user_id, e);
         return HttpResponse::Ok().json(Draft {
             question: Some(draft_not_valid(lang).to_string()),
             ..Default::default()
@@ -620,7 +605,7 @@ pub async fn draft_rule(
 pub async fn update_rule(
     pool: web::Data<DbPool>,
     registry: web::Data<ProviderRegistry>,
-    claims: Claims,
+    home: HomeAccess,
     path: web::Path<i32>,
     body: web::Json<UpdateRuleRequest>,
 ) -> impl Responder {
@@ -630,15 +615,10 @@ pub async fn update_rule(
         Err(_) => return HttpResponse::InternalServerError().body("Database connection error"),
     };
 
-    let user_id: i32 = match claims.sub.parse() {
-        Ok(id) => id,
-        Err(_) => return HttpResponse::BadRequest().body("Invalid user ID"),
-    };
-
     // Verify rule exists and belongs to user
     let current_rule_type = match automation_rules::table
         .filter(automation_rules::id.eq(rule_id))
-        .filter(automation_rules::user_id.eq(user_id))
+        .filter(automation_rules::home_id.eq(home.home_id))
         .select(automation_rules::rule_type)
         .first::<String>(&mut conn)
     {
@@ -764,7 +744,7 @@ pub async fn update_rule(
 pub async fn delete_rule(
     pool: web::Data<DbPool>,
     registry: web::Data<ProviderRegistry>,
-    claims: Claims,
+    home: HomeAccess,
     path: web::Path<i32>,
 ) -> impl Responder {
     let rule_id = path.into_inner();
@@ -773,15 +753,10 @@ pub async fn delete_rule(
         Err(_) => return HttpResponse::InternalServerError().body("Database connection error"),
     };
 
-    let user_id: i32 = match claims.sub.parse() {
-        Ok(id) => id,
-        Err(_) => return HttpResponse::BadRequest().body("Invalid user ID"),
-    };
-
     // Verify rule exists and belongs to user
     let rule_exists = automation_rules::table
         .filter(automation_rules::id.eq(rule_id))
-        .filter(automation_rules::user_id.eq(user_id))
+        .filter(automation_rules::home_id.eq(home.home_id))
         .select(automation_rules::id)
         .first::<i32>(&mut conn)
         .is_ok();
@@ -808,7 +783,7 @@ pub async fn delete_rule(
 pub async fn toggle_rule(
     pool: web::Data<DbPool>,
     registry: web::Data<ProviderRegistry>,
-    claims: Claims,
+    home: HomeAccess,
     path: web::Path<i32>,
 ) -> impl Responder {
     let rule_id = path.into_inner();
@@ -817,16 +792,11 @@ pub async fn toggle_rule(
         Err(_) => return HttpResponse::InternalServerError().body("Database connection error"),
     };
 
-    let user_id: i32 = match claims.sub.parse() {
-        Ok(id) => id,
-        Err(_) => return HttpResponse::BadRequest().body("Invalid user ID"),
-    };
-
     // Get current rule
     let (mut rule, device_name): (AutomationRule, String) = match automation_rules::table
         .inner_join(devices::table)
         .filter(automation_rules::id.eq(rule_id))
-        .filter(automation_rules::user_id.eq(user_id))
+        .filter(automation_rules::home_id.eq(home.home_id))
         .select((AutomationRule::as_select(), devices::name))
         .first(&mut conn)
     {
@@ -874,7 +844,7 @@ pub async fn toggle_rule(
 #[get("/{rule_id}/executions")]
 pub async fn get_rule_executions(
     pool: web::Data<DbPool>,
-    claims: Claims,
+    home: HomeAccess,
     path: web::Path<i32>,
     query: web::Query<PaginationQuery>,
 ) -> impl Responder {
@@ -884,15 +854,10 @@ pub async fn get_rule_executions(
         Err(_) => return HttpResponse::InternalServerError().body("Database connection error"),
     };
 
-    let user_id: i32 = match claims.sub.parse() {
-        Ok(id) => id,
-        Err(_) => return HttpResponse::BadRequest().body("Invalid user ID"),
-    };
-
     // Verify rule belongs to user
     let rule_exists = automation_rules::table
         .filter(automation_rules::id.eq(rule_id))
-        .filter(automation_rules::user_id.eq(user_id))
+        .filter(automation_rules::home_id.eq(home.home_id))
         .select(automation_rules::id)
         .first::<i32>(&mut conn)
         .is_ok();
@@ -903,7 +868,7 @@ pub async fn get_rule_executions(
 
     let limit = query.limit.unwrap_or(50).min(100);
     let offset = query.offset.unwrap_or(0);
-    let zone = crate::zones::of_user(&mut conn, user_id);
+    let zone = crate::zones::of_home(&mut conn, home.home_id);
 
     let executions: Vec<RuleExecution> = match rule_executions::table
         .filter(rule_executions::rule_id.eq(rule_id))

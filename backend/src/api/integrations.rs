@@ -3,7 +3,7 @@ use crate::{
     integrations::{ProviderError, ProviderRegistry},
     models::UserIntegration,
     schema::{devices, user_integrations},
-    services::{auth::Claims, credentials, provider_health},
+    services::{auth::Claims, credentials, homes::HomeAccess, provider_health},
 };
 use actix_web::{HttpResponse, Responder, delete, get, post, web};
 use diesel::prelude::*;
@@ -120,24 +120,22 @@ pub async fn list_integrations(pool: web::Data<DbPool>, claims: Claims) -> impl 
     }
 }
 
-/// Providers of the user's integrations that seem down (their API is not
+/// Providers of the home's devices that seem down (their API is not
 /// official and may have changed), so the app can offer another path
 #[get("/status")]
-pub async fn integrations_status(pool: web::Data<DbPool>, claims: Claims) -> impl Responder {
-    let Ok(user_id) = claims.sub.parse::<i32>() else {
-        return HttpResponse::BadRequest().body("Invalid user ID");
-    };
+pub async fn integrations_status(pool: web::Data<DbPool>, home: HomeAccess) -> impl Responder {
     let Ok(mut conn) = pool.get() else {
         return HttpResponse::InternalServerError().body("Database connection error");
     };
     let used: Vec<String> = user_integrations::table
-        .filter(user_integrations::user_id.eq(user_id))
+        .inner_join(devices::table)
+        .filter(devices::home_id.eq(home.home_id))
         .select(user_integrations::provider_name)
         .distinct()
         .load(&mut conn)
         .unwrap_or_default();
     let now = crate::time::now_naive();
-    let zone = crate::zones::of_user(&mut conn, user_id);
+    let zone = crate::zones::of_home(&mut conn, home.home_id);
     let statuses: Vec<provider_health::ProviderStatus> = provider_health::UNOFFICIAL
         .iter()
         .filter(|p| used.iter().any(|u| u == *p))

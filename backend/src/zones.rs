@@ -7,7 +7,7 @@
 //! Canaries are always one hour behind Madrid and Finland one ahead, and
 //! converting between them is adding hours, even on the days the clocks change.
 
-use crate::schema::users;
+use crate::schema::homes;
 use chrono::{Duration, NaiveDateTime, Offset, TimeZone, Utc};
 use chrono_tz::{Europe::Madrid, Tz};
 use diesel::prelude::*;
@@ -182,11 +182,11 @@ pub fn geo_ids() -> impl Iterator<Item = i32> {
     })
 }
 
-/// The zone whose prices a user's rules follow
-pub fn of_user(conn: &mut PgConnection, user_id: i32) -> &'static Zone {
-    let code: String = users::table
-        .find(user_id)
-        .select(users::zone)
+/// The zone whose prices a home's rules follow
+pub fn of_home(conn: &mut PgConnection, home_id: i32) -> &'static Zone {
+    let code: String = homes::table
+        .find(home_id)
+        .select(homes::zone)
         .first(conn)
         .unwrap_or_else(|_| DEFAULT.to_string());
     get(&code)

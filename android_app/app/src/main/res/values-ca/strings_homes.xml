@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_label">Casa</string>
+    <string name="home_default_name">Casa meva</string>
+    <string name="home_name_of">Casa de %1$s</string>
+    <string name="home_change">Canviar de casa</string>
+    <string name="home_shared_by">Compartida per %1$s · %2$s</string>
+    <string name="home_more_title">Una altra casa</string>
+    <string name="home_more_text">Entra en una amb el codi que t\'han donat, o afegeix-ne una altra de teva: cada una té els seus dispositius, regles, mòbils, zona i tarifa.</string>
+    <string name="home_have_code">Tinc un codi</string>
+    <string name="home_add">Afegir una casa</string>
+    <string name="home_add_text">Per exemple, la segona residència o la casa dels pares.</string>
+    <string name="home_name">Nom</string>
+    <string name="home_code">Codi</string>
+    <string name="home_join">Entrar</string>
+    <string name="home_join_text">El propietari de la casa el troba a Compte › Cases i persones › Convidar. Els qui la comparteixen veuen el nom d\'usuari dels altres i si els seus mòbils són a casa o fora.</string>
+    <string name="home_save">Desar</string>
+    <string name="home_rename">Canviar el nom</string>
+    <string name="home_invite">Convidar</string>
+    <string name="home_invite_title">Codi d\'invitació</string>
+    <string name="home_invite_text">Serveix una sola vegada, fins al %1$s. Qui hi entri podrà fer servir els dispositius i les regles, però no els teus comptes dels fabricants, la tarifa ni el pla.</string>
+    <string name="home_invite_send">Enviar</string>
+    <string name="home_invite_message">Entra a «%1$s» a PVPC Cheap: a l\'app, obre Compte › Cases i persones › Tinc un codi i escriu %2$s. Serveix fins al %3$s.</string>
+    <string name="home_remove_member">Treure %1$s</string>
+    <string name="home_remove_member_title">Vols treure %1$s?</string>
+    <string name="home_remove_member_text">Deixarà de veure «%1$s» i els seus mòbils deixaran de comptar. Les regles que hagi creat s\'hi queden.</string>
+    <string name="home_remove_member_confirm">Treure</string>
+    <string name="home_leave">Sortir d\'aquesta casa</string>
+    <string name="home_leave_title">Vols sortir de «%1$s»?</string>
+    <string name="home_leave_text">Deixaràs de veure\'n els dispositius i les regles, i els teus mòbils deixaran de comptar. Per tornar-hi et caldrà un altre codi.</string>
+    <string name="home_delete">Esborrar</string>
+    <string name="home_delete_title">Vols esborrar «%1$s»?</string>
+    <string name="home_delete_text">No es pot desfer. Les persones amb qui la comparteixes deixaran de veure-la.</string>
+    <string name="home_created">Casa afegida</string>
+    <string name="home_deleted">Casa esborrada</string>
+    <string name="home_joined">Fet: ja hi ets</string>
+    <string name="home_left">Has sortit de la casa</string>
+    <string name="home_member_removed">Fet: ja no hi té accés</string>
+    <string name="home_devices_go_here">Els dispositius que es trobin aniran a aquesta casa. Després pots moure cada un a una altra.</string>
+    <string name="home_move_text">Les seves regles hi van també i seguiran la zona i la tarifa d\'aquella casa.</string>
+    <string name="home_device_moved">%1$s ja és a «%2$s»</string>
+    <string name="home_no_devices">No hi ha dispositius en aquesta casa. Per portar-ne un d\'una altra, ves a aquella casa, toca el dispositiu i tria aquesta. Els nous apareixen aquí quan toques la icona de sincronitzar.</string>
+    <string name="home_no_devices_shared">El propietari d\'aquesta casa encara no hi ha afegit dispositius.</string>
+    <string name="home_error_load">No s\'han pogut carregar les teves cases</string>
+    <string name="home_error_save">No s\'ha pogut desar el canvi</string>
+    <string name="home_error_too_many">No pots tenir més cases</string>
+    <string name="home_error_not_empty">Primer mou-ne els dispositius a una altra casa</string>
+    <string name="home_error_invite">No s\'ha pogut crear el codi</string>
+    <string name="home_error_join">No s\'ha pogut entrar a la casa</string>
+    <string name="home_error_code">Aquest codi no és correcte o ha caducat. Demana\'n un de nou.</string>
+    <string name="home_error_already_in">Ja ets en aquesta casa, o és plena</string>
+    <string name="home_error_move">No s\'ha pogut moure el dispositiu</string>
+    <plurals name="home_devices">
+        <item quantity="one">%1$d dispositiu</item>
+        <item quantity="many">%1$d dispositius</item>
+        <item quantity="other">%1$d dispositius</item>
+    </plurals>
+    <plurals name="home_shared_with">
+        <item quantity="one">Compartida amb %1$d persona</item>
+        <item quantity="many">Compartida amb %1$d persones</item>
+        <item quantity="other">Compartida amb %1$d persones</item>
+    </plurals>
+</resources>

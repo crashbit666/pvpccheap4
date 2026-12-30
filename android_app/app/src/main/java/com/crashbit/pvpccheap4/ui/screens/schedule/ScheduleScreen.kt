@@ -1,5 +1,6 @@
 package com.crashbit.pvpccheap4.ui.screens.schedule
 
+import com.crashbit.pvpccheap4.ui.screens.homes.HomeTitle
 import com.crashbit.pvpccheap4.R
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -82,7 +83,7 @@ fun ScheduleScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.main_schedule_title)) },
+                title = { HomeTitle(stringResource(R.string.main_schedule_title)) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent
                 )

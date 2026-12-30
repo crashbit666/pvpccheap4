@@ -2,11 +2,12 @@ use crate::{
     db::DbPool,
     integrations::ProviderRegistry,
     lang::Lang,
-    models::{ExecutionStatus, User},
-    schema::{automation_rules, devices, scheduled_executions, user_integrations, users},
+    models::User,
+    schema::{automation_rules, devices, homes, user_integrations, users},
     services::auth::{self, Claims},
     services::{
-        mailer,
+        homes::HomeAccess,
+        mailer, premium,
         schedule_computation::ScheduleComputationService,
         tariff::{Kind as TariffKind, Tariff},
         user_tokens,
@@ -202,14 +203,20 @@ pub async fn register(
         Err(_) => return HttpResponse::InternalServerError().body("Error hashing password"),
     };
 
-    // Insert user
-    let new_user = diesel::insert_into(users::table)
-        .values((
-            users::username.eq(&item.username),
-            users::password_hash.eq(&hashed),
-            users::email.eq(email),
-        ))
-        .get_result::<User>(&mut conn);
+    // Insert user, with their home
+    let new_user = conn.transaction(|conn| {
+        let user = diesel::insert_into(users::table)
+            .values((
+                users::username.eq(&item.username),
+                users::password_hash.eq(&hashed),
+                users::email.eq(email),
+            ))
+            .get_result::<User>(conn)?;
+        diesel::insert_into(homes::table)
+            .values(homes::owner_id.eq(user.id))
+            .execute(conn)?;
+        QueryResult::Ok(user)
+    });
 
     match new_user {
         Ok(user) => {
@@ -266,30 +273,34 @@ pub async fn login(pool: web::Data<DbPool>, item: web::Json<AuthRequest>) -> imp
 
 /// The logged-in user and what their plan unlocks
 #[get("/me")]
-pub async fn me(pool: web::Data<DbPool>, claims: Claims) -> impl Responder {
-    let Ok(user_id) = claims.sub.parse::<i32>() else {
-        return HttpResponse::BadRequest().body("Invalid user ID");
-    };
+pub async fn me(pool: web::Data<DbPool>, home: HomeAccess) -> impl Responder {
     let Ok(mut conn) = pool.get() else {
         return HttpResponse::InternalServerError().body("Database connection error");
     };
-    match users::table.find(user_id).first::<User>(&mut conn) {
+    let tariff = Tariff::of_home(&mut conn, home.home_id);
+    // The owner's plan covers everybody in the home
+    let owner = users::table.find(home.owner_id).first::<User>(&mut conn);
+    let now = crate::time::now_naive();
+    let is_premium = owner.is_ok_and(|owner| premium::has_premium(&owner, now));
+    match users::table.find(home.user_id).first::<User>(&mut conn) {
         Ok(user) => HttpResponse::Ok().json(serde_json::json!({
             "id": user.id,
             "username": user.username,
             // Paid (store) or granted by hand
-            "is_premium": crate::services::premium::has_premium(&user, crate::time::now_naive()),
+            "is_premium": is_premium,
             // Only a store subscription still running renews; an expired one
             // would show a past date to a user who has the plan by hand
             "premium_until": user.premium_until
-                .filter(|until| *until > crate::time::now_naive())
+                .filter(|until| *until > now)
                 .map(|u| u.to_string()),
-            "free_rules": crate::services::premium::FREE_RULES,
+            "free_rules": premium::FREE_RULES,
+            "home_id": home.home_id,
+            "is_home_owner": home.is_owner(),
             "email": user.email,
             "email_verified": user.email_verified,
-            "zone": user.zone,
-            "tariff": user.tariff,
-            "tariff_margin": user.tariff_margin,
+            "zone": tariff.zone.code,
+            "tariff": tariff.kind.as_str(),
+            "tariff_margin": tariff.margin,
             // Rules written in plain words: paid, and the server needs an API key
             "ai_rules_available": crate::services::rule_assistant::is_configured(),
         })),
@@ -360,25 +371,25 @@ pub struct ChangeZoneRequest {
     pub tariff_margin: Option<f64>,
 }
 
-/// Where the user lives and the tariff they pay: what the rules follow. The
+/// Where the home is and the tariff it pays: what its rules follow. The
 /// rules are rescheduled with it (a zone in another time zone moves them).
 #[put("/zone")]
 pub async fn change_zone(
     pool: web::Data<DbPool>,
-    claims: Claims,
+    home: HomeAccess,
     item: web::Json<ChangeZoneRequest>,
 ) -> impl Responder {
     let Some(zone) = crate::zones::find(&item.zone) else {
         return HttpResponse::BadRequest().body("Unknown zone");
     };
-    let Ok(user_id) = claims.sub.parse::<i32>() else {
-        return HttpResponse::BadRequest().body("Invalid user ID");
-    };
+    if let Err(response) = home.owner_only() {
+        return response;
+    }
     let rule_ids: Vec<i32> = {
         let Ok(mut conn) = pool.get() else {
             return HttpResponse::InternalServerError().body("Database connection error");
         };
-        let current = Tariff::of_user(&mut conn, user_id);
+        let current = Tariff::of_home(&mut conn, home.home_id);
         let kind = match item.tariff.as_deref().map(TariffKind::parse) {
             Some(Some(kind)) => kind,
             Some(None) => return HttpResponse::BadRequest().body("Unknown tariff"),
@@ -390,52 +401,28 @@ pub async fn change_zone(
             return HttpResponse::BadRequest()
                 .body("Tariff not available in this zone, or margin out of range");
         };
-        let saved = diesel::update(users::table.find(user_id))
+        let saved = diesel::update(homes::table.find(home.home_id))
             .set((
-                users::zone.eq(zone.code),
-                users::tariff.eq(tariff.kind.as_str()),
-                users::tariff_margin.eq(tariff.margin),
+                homes::zone.eq(zone.code),
+                homes::tariff.eq(tariff.kind.as_str()),
+                homes::tariff_margin.eq(tariff.margin),
             ))
             .execute(&mut conn);
         if saved.is_err() {
             return HttpResponse::InternalServerError().body("Error saving zone");
         }
-        let rule_ids: Vec<i32> = automation_rules::table
-            .filter(automation_rules::user_id.eq(user_id))
+        automation_rules::table
+            .filter(automation_rules::home_id.eq(home.home_id))
             .select(automation_rules::id)
             .load(&mut conn)
-            .unwrap_or_default();
-        // Pending hours were picked with the old prices and clock: rescheduling
-        // only replaces the ones inside the new windows
-        let dropped = diesel::delete(
-            scheduled_executions::table
-                .filter(scheduled_executions::rule_id.eq_any(&rule_ids))
-                .filter(scheduled_executions::status.eq(ExecutionStatus::Pending.as_str())),
-        )
-        .execute(&mut conn);
-        if let Err(e) = dropped {
-            log::warn!(
-                "Failed to drop the pending hours of user {}: {}",
-                user_id,
-                e
-            );
-        }
-        rule_ids
+            .unwrap_or_default()
     };
-    let schedules = ScheduleComputationService::new(pool.get_ref().clone());
-    for rule_id in rule_ids {
-        if let Err(e) = schedules.refresh_rule(rule_id) {
-            log::warn!(
-                "Failed to reschedule rule {} after a zone change: {}",
-                rule_id,
-                e
-            );
-        }
-    }
+    // Their hours were picked with the old prices and clock
+    ScheduleComputationService::new(pool.get_ref().clone()).reschedule(&rule_ids);
     let Ok(mut conn) = pool.get() else {
         return HttpResponse::InternalServerError().body("Database connection error");
     };
-    let tariff = Tariff::of_user(&mut conn, user_id);
+    let tariff = Tariff::of_home(&mut conn, home.home_id);
     HttpResponse::Ok().json(serde_json::json!({
         "zone": tariff.zone.code,
         "tariff": tariff.kind.as_str(),

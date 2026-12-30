@@ -25,6 +25,7 @@ class TokenManager @Inject constructor(
         private val USER_EMAIL_KEY = stringPreferencesKey("user_email")
         private val USER_NAME_KEY = stringPreferencesKey("user_name")
         private val LAST_ALERT_KEY = intPreferencesKey("last_notified_alert")
+        private val HOME_ID_KEY = intPreferencesKey("home_id")
     }
 
     val token: Flow<String?> = context.dataStore.data.map { preferences ->
@@ -54,6 +55,15 @@ class TokenManager @Inject constructor(
         }
     }
 
+    /** The home the app is showing; null until the homes are loaded for the first time */
+    val homeId: Flow<Int?> = context.dataStore.data.map { it[HOME_ID_KEY] }
+
+    suspend fun getHomeIdSync(): Int? = homeId.first()
+
+    suspend fun setHomeId(id: Int) {
+        context.dataStore.edit { it[HOME_ID_KEY] = id }
+    }
+
     suspend fun getTokenSync(): String? {
         return context.dataStore.data.first()[TOKEN_KEY]
     }
@@ -69,6 +79,7 @@ class TokenManager @Inject constructor(
         context.dataStore.edit { preferences ->
             preferences.remove(TOKEN_KEY)
             preferences.remove(LAST_ALERT_KEY)
+            preferences.remove(HOME_ID_KEY)
             preferences.remove(USER_EMAIL_KEY)
             preferences.remove(USER_NAME_KEY)
         }

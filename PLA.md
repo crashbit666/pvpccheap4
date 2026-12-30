@@ -95,6 +95,17 @@ fet i afegeix la data.
       *App 1.6 (30/12/2026):* Compte avisa si Android restringeix la bateria
       de l'app o la pot adormir per falta d'ús, i si un mòbil fa 24 h que no
       dona senyals (`silent`).
+- [ ] **Cases compartides** (app 1.7): cada casa té els seus dispositius,
+      regles, mòbils, zona i tarifa; un usuari en pot tenir fins a 5 i
+      convidar-hi gent amb un codi (48 h, un sol ús). Els convidats fan servir
+      dispositius i regles; els comptes dels fabricants, la tarifa, els membres
+      i la subscripció són del propietari, i el seu prèmium val per a tota la
+      casa. L'app diu de quina casa parla amb la capçalera `X-Home-Id`; sense
+      ella (versions anteriors) és la primera casa pròpia.
+      *Codi fet 30/12/2026.* Falta: desplegar (amb còpia de la base de dades
+      abans: la migració mou columnes) i provar-ho amb dos mòbils.
+- [ ] **Menú de Compte** ordenat en pàgines (app 1.7): casa, compte i app.
+      *Codi fet 30/12/2026.*
 - [x] **Gràfics per dispositiu**: botó de gràfics a cada dispositiu; per a
       cada dia (enrere fins a 400 dies, endavant fins a demà) mostra el
       resum (hores enceses, kWh, cost, preu mitjà pagat respecte del dia,

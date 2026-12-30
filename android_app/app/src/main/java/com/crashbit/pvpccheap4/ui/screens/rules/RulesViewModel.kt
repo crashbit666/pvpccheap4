@@ -4,8 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.crashbit.pvpccheap4.data.model.Rule
 import com.crashbit.pvpccheap4.data.repository.DeviceRepository
+import com.crashbit.pvpccheap4.data.repository.HomeRepository
 import com.crashbit.pvpccheap4.data.repository.Result
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,18 +22,29 @@ data class RulesUiState(
 
 @HiltViewModel
 class RulesViewModel @Inject constructor(
-    private val deviceRepository: DeviceRepository
+    private val deviceRepository: DeviceRepository,
+    homeRepository: HomeRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(RulesUiState())
     val uiState: StateFlow<RulesUiState> = _uiState.asStateFlow()
 
+    private var loading: Job? = null
+
     init {
         loadRules()
+        viewModelScope.launch {
+            homeRepository.switches.collect {
+                _uiState.value = RulesUiState()
+                loadRules()
+            }
+        }
     }
 
     fun loadRules() {
-        viewModelScope.launch {
+        // The answer of another home must not arrive after this one's
+        loading?.cancel()
+        loading = viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
 
             when (val result = deviceRepository.getRules()) {

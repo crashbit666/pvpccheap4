@@ -3,6 +3,7 @@ use crate::{
     schema::prices,
     services::{
         auth::Claims,
+        homes::HomeAccess,
         price_fetcher::PriceService,
         tariff::{self, HourPrice, Tariff},
     },
@@ -37,22 +38,21 @@ pub struct ZoneQuery {
 }
 
 /// The prices to show: the zone asked for (its PVPC in Spain, its market
-/// price elsewhere), else the logged-in user's tariff, else the Peninsula's
+/// price elsewhere), else the home's tariff, else the Peninsula's
 /// PVPC. An error answer when the zone is not one we serve.
 fn tariff_param(
     pool: &DbPool,
-    claims: Option<Claims>,
+    home: Option<HomeAccess>,
     zone: &Option<String>,
 ) -> Result<Tariff, Box<HttpResponse>> {
     match zone.as_deref() {
         Some(z) => crate::zones::find(z)
             .map(Tariff::default_for)
             .ok_or_else(|| Box::new(HttpResponse::BadRequest().body("Unknown zone"))),
-        None => Ok(claims
-            .and_then(|c| c.sub.parse::<i32>().ok())
-            .and_then(|user_id| {
+        None => Ok(home
+            .and_then(|home| {
                 let mut conn = pool.get().ok()?;
-                Some(Tariff::of_user(&mut conn, user_id))
+                Some(Tariff::of_home(&mut conn, home.home_id))
             })
             .unwrap_or_else(|| Tariff::default_for(crate::zones::get(crate::zones::DEFAULT)))),
     }
@@ -145,10 +145,10 @@ pub struct SyncResponse {
 #[get("")]
 pub async fn get_prices(
     pool: web::Data<DbPool>,
-    claims: Option<Claims>,
+    home: Option<HomeAccess>,
     query: web::Query<DateQuery>,
 ) -> impl Responder {
-    let result = tariff_param(&pool, claims, &query.zone).and_then(|tariff| {
+    let result = tariff_param(&pool, home, &query.zone).and_then(|tariff| {
         let date = date_param(&query.date, &tariff)?;
         day_prices(&pool, &tariff, date)
     });
@@ -162,10 +162,10 @@ pub async fn get_prices(
 #[get("/current")]
 pub async fn get_current_price(
     pool: web::Data<DbPool>,
-    claims: Option<Claims>,
+    home: Option<HomeAccess>,
     query: web::Query<ZoneQuery>,
 ) -> impl Responder {
-    let tariff = match tariff_param(&pool, claims, &query.zone) {
+    let tariff = match tariff_param(&pool, home, &query.zone) {
         Ok(t) => t,
         Err(response) => return *response,
     };
@@ -189,10 +189,10 @@ pub async fn get_current_price(
 #[get("/summary")]
 pub async fn get_price_summary(
     pool: web::Data<DbPool>,
-    claims: Option<Claims>,
+    home: Option<HomeAccess>,
     query: web::Query<DateQuery>,
 ) -> impl Responder {
-    let result = tariff_param(&pool, claims, &query.zone).and_then(|tariff| {
+    let result = tariff_param(&pool, home, &query.zone).and_then(|tariff| {
         let date = date_param(&query.date, &tariff)?;
         Ok((date, day_prices(&pool, &tariff, date)?))
     });
@@ -222,11 +222,11 @@ pub async fn get_price_summary(
 /// The N cheapest (or most expensive) hours of a local day
 fn ranked_hours(
     pool: &DbPool,
-    claims: Option<Claims>,
+    home: Option<HomeAccess>,
     query: &CheapestHoursQuery,
     cheapest_first: bool,
 ) -> HttpResponse {
-    let result = tariff_param(pool, claims, &query.zone).and_then(|tariff| {
+    let result = tariff_param(pool, home, &query.zone).and_then(|tariff| {
         let date = date_param(&query.date, &tariff)?;
         day_prices(pool, &tariff, date)
     });
@@ -250,20 +250,20 @@ fn ranked_hours(
 #[get("/cheapest")]
 pub async fn get_cheapest_hours(
     pool: web::Data<DbPool>,
-    claims: Option<Claims>,
+    home: Option<HomeAccess>,
     query: web::Query<CheapestHoursQuery>,
 ) -> impl Responder {
-    ranked_hours(&pool, claims, &query, true)
+    ranked_hours(&pool, home, &query, true)
 }
 
 /// Get the N most expensive hours for a date
 #[get("/expensive")]
 pub async fn get_expensive_hours(
     pool: web::Data<DbPool>,
-    claims: Option<Claims>,
+    home: Option<HomeAccess>,
     query: web::Query<CheapestHoursQuery>,
 ) -> impl Responder {
-    ranked_hours(&pool, claims, &query, false)
+    ranked_hours(&pool, home, &query, false)
 }
 
 /// The zones served, with the tariffs each one offers

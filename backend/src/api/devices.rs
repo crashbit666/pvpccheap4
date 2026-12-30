@@ -2,8 +2,13 @@ use crate::{
     db::DbPool,
     integrations::{ProviderError, ProviderRegistry},
     models::{Device, UserIntegration},
-    schema::{devices, user_integrations},
-    services::{auth::Claims, credentials, power_monitor},
+    schema::{automation_rules, devices, user_integrations},
+    services::{
+        credentials,
+        homes::{HomeAccess, access, default_home},
+        power_monitor,
+        schedule_computation::ScheduleComputationService,
+    },
 };
 use actix_web::{HttpResponse, Responder, delete, get, post, web};
 use diesel::prelude::*;
@@ -50,16 +55,18 @@ pub struct UpdateDeviceRequest {
     pub name: Option<String>,
     /// Watts when on; 0 clears it
     pub power_watts: Option<i32>,
+    /// Moves the device, with its rules, to another home of the same owner
+    pub home_id: Option<i32>,
 }
 
-/// List all devices for the authenticated user
+/// List all the devices of the home
 /// Query params:
 ///   - refresh: if true, fetch real device states from providers (slower but accurate)
 #[get("")]
 pub async fn list_devices(
     pool: web::Data<DbPool>,
     registry: web::Data<ProviderRegistry>,
-    claims: Claims,
+    home: HomeAccess,
     query: web::Query<ListDevicesQuery>,
 ) -> impl Responder {
     let mut conn = match pool.get() {
@@ -67,14 +74,12 @@ pub async fn list_devices(
         Err(_) => return HttpResponse::InternalServerError().body("Database connection error"),
     };
 
-    let user_id: i32 = match claims.sub.parse() {
-        Ok(id) => id,
-        Err(_) => return HttpResponse::BadRequest().body("Invalid user ID"),
-    };
-
-    // Get all integrations for this user
+    // The integrations the devices of this home come from
+    let in_home = devices::table
+        .filter(devices::home_id.eq(home.home_id))
+        .select(devices::integration_id);
     let integrations: Vec<UserIntegration> = match user_integrations::table
-        .filter(user_integrations::user_id.eq(user_id))
+        .filter(user_integrations::id.eq_any(in_home))
         .filter(user_integrations::is_active.eq(true))
         .load(&mut conn)
     {
@@ -92,6 +97,7 @@ pub async fn list_devices(
     let results: Vec<(Device, String)> = match devices::table
         .inner_join(user_integrations::table)
         .filter(devices::integration_id.eq_any(&user_integration_ids))
+        .filter(devices::home_id.eq(home.home_id))
         .order(devices::id.asc()) // stable order, or switches move around in the app
         .select((Device::as_select(), user_integrations::provider_name))
         .load(&mut conn)
@@ -217,7 +223,7 @@ pub async fn list_devices(
 pub async fn sync_devices(
     pool: web::Data<DbPool>,
     registry: web::Data<ProviderRegistry>,
-    claims: Claims,
+    home: HomeAccess,
     body: web::Json<SyncDevicesRequest>,
 ) -> impl Responder {
     let mut conn = match pool.get() {
@@ -225,19 +231,24 @@ pub async fn sync_devices(
         Err(_) => return HttpResponse::InternalServerError().body("Database connection error"),
     };
 
-    let user_id: i32 = match claims.sub.parse() {
-        Ok(id) => id,
-        Err(_) => return HttpResponse::BadRequest().body("Invalid user ID"),
-    };
-
     // Get the integration and verify it belongs to this user
     let integration: UserIntegration = match user_integrations::table
         .filter(user_integrations::id.eq(body.integration_id))
-        .filter(user_integrations::user_id.eq(user_id))
+        .filter(user_integrations::user_id.eq(home.user_id))
         .first(&mut conn)
     {
         Ok(i) => i,
         Err(_) => return HttpResponse::NotFound().body("Integration not found"),
+    };
+
+    // New devices go to this home, or to the user's own when it is somebody else's
+    let new_devices_home = if home.is_owner() {
+        home.home_id
+    } else {
+        match default_home(&mut conn, home.user_id) {
+            Ok(id) => id,
+            Err(_) => return HttpResponse::InternalServerError().body("Error loading homes"),
+        }
     };
 
     // Get the provider
@@ -330,6 +341,7 @@ pub async fn sync_devices(
             diesel::insert_into(devices::table)
                 .values((
                     devices::integration_id.eq(integration.id),
+                    devices::home_id.eq(new_devices_home),
                     devices::external_id.eq(&device.external_id),
                     devices::name.eq(&device.name),
                     devices::device_type.eq(&device.device_type),
@@ -354,7 +366,7 @@ pub async fn sync_devices(
 pub async fn control_device(
     pool: web::Data<DbPool>,
     registry: web::Data<ProviderRegistry>,
-    claims: Claims,
+    home: HomeAccess,
     path: web::Path<i32>,
     body: web::Json<DeviceActionRequest>,
 ) -> impl Responder {
@@ -364,16 +376,11 @@ pub async fn control_device(
         Err(_) => return HttpResponse::InternalServerError().body("Database connection error"),
     };
 
-    let user_id: i32 = match claims.sub.parse() {
-        Ok(id) => id,
-        Err(_) => return HttpResponse::BadRequest().body("Invalid user ID"),
-    };
-
     // Get device with integration info, verify ownership
     let (device, integration): (Device, UserIntegration) = match devices::table
         .inner_join(user_integrations::table)
         .filter(devices::id.eq(device_id))
-        .filter(user_integrations::user_id.eq(user_id))
+        .filter(devices::home_id.eq(home.home_id))
         .select((Device::as_select(), UserIntegration::as_select()))
         .first(&mut conn)
     {
@@ -467,7 +474,7 @@ pub async fn control_device(
 pub async fn get_device_state(
     pool: web::Data<DbPool>,
     registry: web::Data<ProviderRegistry>,
-    claims: Claims,
+    home: HomeAccess,
     path: web::Path<i32>,
 ) -> impl Responder {
     let device_id = path.into_inner();
@@ -476,16 +483,11 @@ pub async fn get_device_state(
         Err(_) => return HttpResponse::InternalServerError().body("Database connection error"),
     };
 
-    let user_id: i32 = match claims.sub.parse() {
-        Ok(id) => id,
-        Err(_) => return HttpResponse::BadRequest().body("Invalid user ID"),
-    };
-
     // Get device with integration
     let (device, integration): (Device, UserIntegration) = match devices::table
         .inner_join(user_integrations::table)
         .filter(devices::id.eq(device_id))
-        .filter(user_integrations::user_id.eq(user_id))
+        .filter(devices::home_id.eq(home.home_id))
         .select((Device::as_select(), UserIntegration::as_select()))
         .first(&mut conn)
     {
@@ -522,18 +524,14 @@ pub async fn get_device_state(
 #[get("/{device_id}/usage")]
 pub async fn get_device_usage(
     pool: web::Data<DbPool>,
-    claims: Claims,
+    home: HomeAccess,
     path: web::Path<i32>,
 ) -> impl Responder {
     let device_id = path.into_inner();
-    let Ok(user_id) = claims.sub.parse::<i32>() else {
-        return HttpResponse::BadRequest().body("Invalid user ID");
-    };
     let owned = match pool.get() {
         Ok(mut conn) => devices::table
-            .inner_join(user_integrations::table)
             .filter(devices::id.eq(device_id))
-            .filter(user_integrations::user_id.eq(user_id))
+            .filter(devices::home_id.eq(home.home_id))
             .select(devices::id)
             .first::<i32>(&mut conn)
             .is_ok(),
@@ -552,7 +550,7 @@ pub async fn get_device_usage(
 #[post("/{device_id}")]
 pub async fn update_device(
     pool: web::Data<DbPool>,
-    claims: Claims,
+    home: HomeAccess,
     path: web::Path<i32>,
     body: web::Json<UpdateDeviceRequest>,
 ) -> impl Responder {
@@ -562,22 +560,42 @@ pub async fn update_device(
         Err(_) => return HttpResponse::InternalServerError().body("Database connection error"),
     };
 
-    let user_id: i32 = match claims.sub.parse() {
-        Ok(id) => id,
-        Err(_) => return HttpResponse::BadRequest().body("Invalid user ID"),
-    };
-
-    // Verify device belongs to user
+    // The device has to be in this home
     let device_exists = devices::table
-        .inner_join(user_integrations::table)
         .filter(devices::id.eq(device_id))
-        .filter(user_integrations::user_id.eq(user_id))
+        .filter(devices::home_id.eq(home.home_id))
         .select(devices::id)
         .first::<i32>(&mut conn)
         .is_ok();
 
     if !device_exists {
         return HttpResponse::NotFound().body("Device not found");
+    }
+
+    if let Some(target) = body.home_id.filter(|id| *id != home.home_id) {
+        if let Err(response) = home.owner_only() {
+            return response;
+        }
+        let own_target =
+            matches!(access(&mut conn, home.user_id, target), Ok(Some(h)) if h.is_owner());
+        if !own_target {
+            return HttpResponse::NotFound().body("Home not found");
+        }
+        // The rules follow their device (foreign key), and their hours are
+        // picked again with the prices and clock of the new home
+        if diesel::update(devices::table.find(device_id))
+            .set(devices::home_id.eq(target))
+            .execute(&mut conn)
+            .is_err()
+        {
+            return HttpResponse::InternalServerError().body("Error moving the device");
+        }
+        let rule_ids: Vec<i32> = automation_rules::table
+            .filter(automation_rules::device_id.eq(device_id))
+            .select(automation_rules::id)
+            .load(&mut conn)
+            .unwrap_or_default();
+        ScheduleComputationService::new(pool.get_ref().clone()).reschedule(&rule_ids);
     }
 
     // Update fields
@@ -619,7 +637,7 @@ pub async fn update_device(
 pub async fn delete_device(
     pool: web::Data<DbPool>,
     registry: web::Data<ProviderRegistry>,
-    claims: Claims,
+    home: HomeAccess,
     path: web::Path<i32>,
 ) -> impl Responder {
     let device_id = path.into_inner();
@@ -628,22 +646,20 @@ pub async fn delete_device(
         Err(_) => return HttpResponse::InternalServerError().body("Database connection error"),
     };
 
-    let user_id: i32 = match claims.sub.parse() {
-        Ok(id) => id,
-        Err(_) => return HttpResponse::BadRequest().body("Invalid user ID"),
-    };
-
-    // Verify device belongs to user
+    // The device has to be in this home
     let device_exists = devices::table
-        .inner_join(user_integrations::table)
         .filter(devices::id.eq(device_id))
-        .filter(user_integrations::user_id.eq(user_id))
+        .filter(devices::home_id.eq(home.home_id))
         .select(devices::id)
         .first::<i32>(&mut conn)
         .is_ok();
 
     if !device_exists {
         return HttpResponse::NotFound().body("Device not found");
+    }
+
+    if let Err(response) = home.owner_only() {
+        return response;
     }
 
     // Don't leave it on if one of its rules switched it on this hour

@@ -15,9 +15,14 @@ class AuthInterceptor @Inject constructor(
 
     override fun intercept(chain: Interceptor.Chain): Response {
         // Let the backend answer in the user's language
-        val originalRequest = chain.request().newBuilder()
+        val request = chain.request().newBuilder()
             .header("Accept-Language", Locale.getDefault().toLanguageTag())
-            .build()
+        // Everything is about the selected home, unless the call names one
+        when (chain.request().header(HOME_HEADER)) {
+            null -> runBlocking { tokenManager.getHomeIdSync() }?.let { request.header(HOME_HEADER, it.toString()) }
+            FIRST_HOME.toString() -> request.removeHeader(HOME_HEADER)
+        }
+        val originalRequest = request.build()
 
         // Skip auth for login and register endpoints
         val path = originalRequest.url.encodedPath

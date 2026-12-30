@@ -4,12 +4,9 @@
 
 use crate::{
     db::DbPool,
-    schema::{
-        automation_rules, devices, power_readings, rule_executions, scheduled_executions,
-        user_integrations,
-    },
+    schema::{automation_rules, devices, power_readings, rule_executions, scheduled_executions},
     services::{
-        auth::Claims,
+        homes::HomeAccess,
         tariff::{Tariff, hours_between, start_of_hour},
     },
 };
@@ -106,28 +103,24 @@ type Execution = (NaiveDateTime, String, String, bool, Option<String>);
 #[get("/{device_id}/history")]
 pub async fn get_device_history(
     pool: web::Data<DbPool>,
-    claims: Claims,
+    home: HomeAccess,
     path: web::Path<i32>,
     query: web::Query<HistoryQuery>,
 ) -> impl Responder {
     let device_id = path.into_inner();
-    let Ok(user_id) = claims.sub.parse::<i32>() else {
-        return HttpResponse::BadRequest().body("Invalid user ID");
-    };
     let Ok(mut conn) = pool.get() else {
         return HttpResponse::InternalServerError().body("Database connection error");
     };
     let Ok((name, power_watts)) = devices::table
-        .inner_join(user_integrations::table)
         .filter(devices::id.eq(device_id))
-        .filter(user_integrations::user_id.eq(user_id))
+        .filter(devices::home_id.eq(home.home_id))
         .select((devices::name, devices::power_watts))
         .first::<(String, Option<i32>)>(&mut conn)
     else {
         return HttpResponse::NotFound().body("Device not found");
     };
 
-    let tariff = Tariff::of_user(&mut conn, user_id);
+    let tariff = Tariff::of_home(&mut conn, home.home_id);
     let zone = tariff.zone;
     let today = zone.now().date();
     let date = query.date.unwrap_or(today);

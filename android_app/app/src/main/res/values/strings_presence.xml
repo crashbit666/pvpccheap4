@@ -13,7 +13,7 @@
     <string name="presence_enabled">Done: this phone will tell whether you are at home</string>
     <string name="presence_removed">Phone removed</string>
     <string name="presence_disclosure_title">Location, also with the app closed</string>
-    <string name="presence_disclosure_text">PVPC Cheap collects location data to know when you leave or get home and pause or resume your rules, even when the app is closed or not in use.\n\nThe position of your home is kept only on this phone. The server just gets “home” or “away”, never where you are, and it isn\'t used for advertising.\n\nAndroid will ask twice: choose the precise location and then “Allow all the time”. You can remove the phone here whenever you like.</string>
+    <string name="presence_disclosure_text">PVPC Cheap collects location data to know when you leave or get home and pause or resume your rules, even when the app is closed or not in use.\n\nThe position of your home is kept only on this phone. The server just gets “home” or “away”, never where you are, and it isn\'t used for advertising. The people you share the home with see it too.\n\nAndroid will ask twice: choose the precise location and then “Allow all the time”. You can remove the phone here whenever you like.</string>
     <string name="presence_disclosure_accept">Continue</string>
     <string name="presence_disclosure_decline">No, thanks</string>
     <string name="presence_settings_title">The permission is missing</string>

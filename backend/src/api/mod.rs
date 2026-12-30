@@ -6,6 +6,7 @@ pub mod auth;
 pub mod billing;
 pub mod devices;
 pub mod history;
+pub mod homes;
 pub mod integrations;
 pub mod legal;
 pub mod presence;
@@ -41,6 +42,18 @@ pub fn config(cfg: &mut web::ServiceConfig) {
         web::scope("/api/billing")
             .service(billing::google_purchase)
             .service(billing::google_notification),
+    );
+
+    // The user's homes and who they are shared with (protected)
+    cfg.service(
+        web::scope("/api/homes")
+            .service(homes::list_homes)
+            .service(homes::create_home)
+            .service(homes::join_home)
+            .service(homes::rename_home)
+            .service(homes::delete_home)
+            .service(homes::create_invite)
+            .service(homes::remove_member),
     );
 
     // Failed device actions (protected)

@@ -41,7 +41,6 @@
 
     <!-- Account screen -->
     <string name="account_title">Compte</string>
-    <string name="account_signed_in">Sessió iniciada</string>
     <string name="account_zone_changed">Ara fas servir els preus de %1$s</string>
     <string name="account_email_verification_sent">T\'hem enviat un correu per verificar-lo</string>
     <string name="account_password_changed">Contrasenya canviada</string>
@@ -62,8 +61,6 @@
     <string name="account_security_title">Seguretat</string>
     <string name="account_security_text">Canvia la contrasenya amb què entres a l\'app. Es tancarà la sessió als altres mòbils.</string>
     <string name="account_change_password">Canviar la contrasenya</string>
-    <string name="account_session_title">Sessió</string>
-    <string name="account_session_text">Les regles continuen funcionant encara que tanquis la sessió.</string>
     <string name="account_logout">Tancar la sessió</string>
     <string name="account_privacy_text">Quines dades guardem, per a què i quins drets tens.</string>
     <string name="account_delete_title">Esborrar el compte</string>
@@ -143,4 +140,22 @@
     <string name="account_tariff_margin_value">%1$.3f €/kWh</string>
     <string name="account_tariff_changed">Tarifa desada: les regles es tornen a programar</string>
     <string name="account_save">Desa</string>
+
+    <!-- Menu -->
+    <string name="account_group_home">Casa</string>
+    <string name="account_group_app">Aplicació</string>
+    <string name="account_menu_homes">Cases i persones</string>
+    <string name="account_menu_homes_text">Comparteix casa teva o afegeix-ne una altra</string>
+    <string name="account_menu_presence_text">Mòbils que diuen si sou a casa</string>
+    <string name="account_menu_tariff">Zona i tarifa</string>
+    <string name="account_menu_tariff_pvpc">PVPC</string>
+    <string name="account_menu_tariff_indexed">Tarifa indexada</string>
+    <string name="account_menu_tariff_market">Preu de mercat</string>
+    <string name="account_menu_plan">Pla</string>
+    <string name="account_menu_security">Correu i contrasenya</string>
+    <string name="account_menu_security_text">Afegeix un correu per recuperar la contrasenya</string>
+    <string name="account_menu_alerts">Avisos</string>
+    <string name="account_menu_alerts_on">Activats</string>
+    <string name="account_menu_alerts_off">Desactivats</string>
+    <string name="account_menu_legal">Privacitat i condicions</string>
 </resources>

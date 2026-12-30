@@ -1,5 +1,6 @@
 package com.crashbit.pvpccheap4.ui.screens.devices
 
+import com.crashbit.pvpccheap4.ui.screens.homes.HomeTitle
 import com.crashbit.pvpccheap4.R
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -76,14 +77,21 @@ fun DevicesScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val home by viewModel.home.collectAsStateWithLifecycle()
+    val ownHomes by viewModel.ownHomes.collectAsStateWithLifecycle()
+    // The providers' accounts are each user's: in somebody else's home there is nothing to connect
+    val isOwner = home?.isOwner != false
+    val integrations = if (isOwner) uiState.integrations else emptyList()
     var editingPower by remember { mutableStateOf<Device?>(null) }
     editingPower?.let { device ->
         DevicePowerDialog(
             device = device,
+            homes = if (isOwner) ownHomes else emptyList(),
+            currentHome = home,
             onDismiss = { editingPower = null },
-            onSave = { watts ->
+            onSave = { watts, chosen ->
                 editingPower = null
-                viewModel.setDevicePower(device, watts)
+                viewModel.saveDevice(device, watts, chosen)
             }
         )
     }
@@ -132,12 +140,12 @@ fun DevicesScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.devices_title)) },
+                title = { HomeTitle(stringResource(R.string.devices_title)) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent
                 ),
                 actions = {
-                    if (uiState.integrations.isNotEmpty()) {
+                    if (integrations.isNotEmpty()) {
                         IconButton(
                             onClick = { viewModel.syncDevices() },
                             enabled = !uiState.isSyncing
@@ -159,11 +167,13 @@ fun DevicesScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = onAddIntegration,
-                containerColor = MaterialTheme.colorScheme.primary
-            ) {
-                Icon(painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.devices_add_integration))
+            if (isOwner) {
+                FloatingActionButton(
+                    onClick = onAddIntegration,
+                    containerColor = MaterialTheme.colorScheme.primary
+                ) {
+                    Icon(painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.devices_add_integration))
+                }
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -199,7 +209,7 @@ fun DevicesScreen(
                     }
 
                     // Integrations section
-                    if (uiState.integrations.isNotEmpty()) {
+                    if (integrations.isNotEmpty()) {
                         item {
                             Text(
                                 text = stringResource(R.string.devices_integrations),
@@ -207,7 +217,7 @@ fun DevicesScreen(
                                 modifier = Modifier.padding(bottom = 8.dp)
                             )
                         }
-                        items(uiState.integrations) { integration ->
+                        items(integrations) { integration ->
                             IntegrationCard(
                                 integration = integration,
                                 deviceCount = uiState.devices.count { it.integrationId == integration.id },
@@ -227,16 +237,18 @@ fun DevicesScreen(
                     }
 
                     // Devices section
-                    if (uiState.devices.isEmpty() && uiState.integrations.isEmpty()) {
+                    if (uiState.devices.isEmpty() && !isOwner) {
+                        item { Text(stringResource(R.string.home_no_devices_shared), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    } else if (uiState.devices.isEmpty() && integrations.isEmpty()) {
                         item {
                             EmptyDevicesMessage(
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
-                    } else if (uiState.devices.isEmpty() && uiState.integrations.isNotEmpty()) {
+                    } else if (uiState.devices.isEmpty()) {
                         item {
                             Text(
-                                text = stringResource(R.string.devices_press_sync),
+                                text = stringResource(if (ownHomes.size > 1) R.string.home_no_devices else R.string.devices_press_sync),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(vertical = 16.dp)

@@ -31,7 +31,9 @@ import androidx.navigation3.ui.NavDisplay
 import com.crashbit.pvpccheap4.R
 import com.crashbit.pvpccheap4.alerts.AlertsWorker
 import com.crashbit.pvpccheap4.presence.PresenceRefreshWorker
+import com.crashbit.pvpccheap4.ui.screens.account.AccountMenuScreen
 import com.crashbit.pvpccheap4.ui.screens.account.AccountScreen
+import com.crashbit.pvpccheap4.ui.screens.account.AccountSection
 import com.crashbit.pvpccheap4.ui.screens.devices.AddIntegrationScreen
 import com.crashbit.pvpccheap4.ui.screens.devices.DeviceHistoryScreen
 import com.crashbit.pvpccheap4.ui.screens.devices.DevicesScreen
@@ -47,6 +49,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object ScheduleKey : NavKey
 @Serializable data object PricesKey : NavKey
 @Serializable data object AccountKey : NavKey
+@Serializable data class AccountSectionKey(val section: AccountSection) : NavKey
 @Serializable data object AddIntegrationKey : NavKey
 @Serializable data object AddRuleKey : NavKey
 @Serializable data class EditRuleKey(val ruleId: Int) : NavKey
@@ -147,7 +150,15 @@ fun MainScreen(
                     )
                 }
                 entry<AccountKey> {
+                    AccountMenuScreen(
+                        onNavigateBack = { backStack.removeLastOrNull() },
+                        onOpen = { backStack.add(AccountSectionKey(it)) },
+                        onLogout = onLogout
+                    )
+                }
+                entry<AccountSectionKey> { key ->
                     AccountScreen(
+                        section = key.section,
                         onNavigateBack = { backStack.removeLastOrNull() },
                         onLogout = onLogout
                     )

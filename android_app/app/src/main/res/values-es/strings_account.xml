@@ -41,7 +41,6 @@
 
     <!-- Account screen -->
     <string name="account_title">Cuenta</string>
-    <string name="account_signed_in">Sesión iniciada</string>
     <string name="account_zone_changed">Ahora usas los precios de %1$s</string>
     <string name="account_email_verification_sent">Te hemos enviado un correo para verificarlo</string>
     <string name="account_password_changed">Contraseña cambiada</string>
@@ -62,8 +61,6 @@
     <string name="account_security_title">Seguridad</string>
     <string name="account_security_text">Cambia la contraseña con la que entras en la app. Se cerrará la sesión en los demás móviles.</string>
     <string name="account_change_password">Cambiar la contraseña</string>
-    <string name="account_session_title">Sesión</string>
-    <string name="account_session_text">Las reglas siguen funcionando aunque cierres la sesión.</string>
     <string name="account_logout">Cerrar sesión</string>
     <string name="account_privacy_text">Qué datos guardamos, para qué y qué derechos tienes.</string>
     <string name="account_delete_title">Borrar la cuenta</string>
@@ -143,4 +140,22 @@
     <string name="account_tariff_margin_value">%1$.3f €/kWh</string>
     <string name="account_tariff_changed">Tarifa guardada: las reglas se vuelven a programar</string>
     <string name="account_save">Guardar</string>
+
+    <!-- Menu -->
+    <string name="account_group_home">Casa</string>
+    <string name="account_group_app">Aplicación</string>
+    <string name="account_menu_homes">Casas y personas</string>
+    <string name="account_menu_homes_text">Comparte tu casa o añade otra</string>
+    <string name="account_menu_presence_text">Móviles que dicen si estáis en casa</string>
+    <string name="account_menu_tariff">Zona y tarifa</string>
+    <string name="account_menu_tariff_pvpc">PVPC</string>
+    <string name="account_menu_tariff_indexed">Tarifa indexada</string>
+    <string name="account_menu_tariff_market">Precio de mercado</string>
+    <string name="account_menu_plan">Plan</string>
+    <string name="account_menu_security">Correo y contraseña</string>
+    <string name="account_menu_security_text">Añade un correo para recuperar la contraseña</string>
+    <string name="account_menu_alerts">Avisos</string>
+    <string name="account_menu_alerts_on">Activados</string>
+    <string name="account_menu_alerts_off">Desactivados</string>
+    <string name="account_menu_legal">Privacidad y condiciones</string>
 </resources>

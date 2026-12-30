@@ -52,6 +52,28 @@ impl ScheduleComputationService {
         Ok(total)
     }
 
+    /// Picks the hours of the rules again after their prices or clock changed.
+    /// The pending ones are dropped first: refreshing only replaces the ones
+    /// inside the new windows.
+    pub fn reschedule(&self, rule_ids: &[i32]) {
+        if let Ok(mut conn) = self.pool.get() {
+            let dropped = diesel::delete(
+                scheduled_executions::table
+                    .filter(scheduled_executions::rule_id.eq_any(rule_ids))
+                    .filter(scheduled_executions::status.eq(ExecutionStatus::Pending.as_str())),
+            )
+            .execute(&mut conn);
+            if let Err(e) = dropped {
+                log::warn!("Failed to drop the pending hours of {:?}: {}", rule_ids, e);
+            }
+        }
+        for rule_id in rule_ids {
+            if let Err(e) = self.refresh_rule(*rule_id) {
+                log::warn!("Failed to reschedule rule {}: {}", rule_id, e);
+            }
+        }
+    }
+
     /// Recompute the schedule of one rule (after it is created, edited or toggled).
     pub fn refresh_rule(&self, rule_id: i32) -> Result<usize, String> {
         self.mark_missed_hours()?;
@@ -74,7 +96,7 @@ impl ScheduleComputationService {
             .find(rule_id)
             .first(&mut conn)
             .map_err(|e| e.to_string())?;
-        let zone = crate::zones::of_user(&mut conn, rule.user_id);
+        let zone = crate::zones::of_home(&mut conn, rule.home_id);
         let today = zone.now().date();
         let Some(group) = [today - Duration::days(1), today, today + Duration::days(1)]
             .into_iter()
@@ -116,7 +138,7 @@ impl ScheduleComputationService {
         if !is_once(&rule.config) {
             return Ok(());
         }
-        let zone = crate::zones::of_user(&mut conn, rule.user_id);
+        let zone = crate::zones::of_home(&mut conn, rule.home_id);
         let Some(date) = next_instance_date(&rule, zone.now()) else {
             return Ok(());
         };
@@ -138,7 +160,7 @@ impl ScheduleComputationService {
             .map_err(|e| e.to_string())?;
         let mut finished = Vec::new();
         for rule in &rules {
-            if once_finished(rule, crate::zones::of_user(&mut conn, rule.user_id).now()) {
+            if once_finished(rule, crate::zones::of_home(&mut conn, rule.home_id).now()) {
                 finished.push(rule);
             }
         }
@@ -153,7 +175,7 @@ impl ScheduleComputationService {
     }
 
     fn refresh_rule_instances(&self, conn: &mut PgConnection, rule: &AutomationRule) -> usize {
-        let tariff = Tariff::of_user(conn, rule.user_id);
+        let tariff = Tariff::of_home(conn, rule.home_id);
         let today = tariff.zone.now().date();
         let mut total = 0;
         // Yesterday's instance still matters for windows that cross midnight
@@ -634,7 +656,7 @@ mod tests {
     fn rule(rule_type: &str, config: serde_json::Value) -> AutomationRule {
         AutomationRule {
             id: 1,
-            user_id: 1,
+            home_id: 1,
             device_id: 1,
             name: "test".to_string(),
             rule_type: rule_type.to_string(),
