@@ -1,56 +1,44 @@
 package com.crashbit.pvpccheap4.ui.screens.account
 
-import androidx.compose.foundation.Canvas
+import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.view.ViewGroup
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.webkit.WebViewAssetLoader
 import com.crashbit.pvpccheap4.R
 import com.crashbit.pvpccheap4.presence.HomePresence
-import org.maplibre.android.MapLibre
-import org.maplibre.android.camera.CameraPosition
-import org.maplibre.android.geometry.LatLng
-import org.maplibre.android.maps.MapLibreMap
-import org.maplibre.android.maps.MapView
-import kotlin.math.abs
 
-/** OpenStreetMap's map, without a key; the app only asks for the tiles on screen */
-private const val MAP_STYLE = "https://tiles.openfreemap.org/styles/liberty"
-private const val START_ZOOM = 16.5
-private const val METERS_PER_DEGREE = 111_320.0
+/** In the app's assets: OpenStreetMap's map, without a key. Only the tiles on screen are downloaded */
+private const val MAP_PAGE = "https://${WebViewAssetLoader.DEFAULT_DOMAIN}/assets/map/index.html"
 
 /** Shows where the home is, to be moved: the pin stays in the middle and the map moves under it */
 @Composable
@@ -60,7 +48,7 @@ fun HomePointDialog(
     onDismiss: () -> Unit,
     onSave: (latitude: Double, longitude: Double) -> Unit
 ) {
-    var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    var map by remember { mutableStateOf<WebView?>(null) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding()) {
@@ -87,7 +75,13 @@ fun HomePointDialog(
                 ) {
                     TextButton(onClick = onDismiss) { Text(stringResource(R.string.account_cancel)) }
                     Button(
-                        onClick = { map?.cameraPosition?.target?.let { onSave(it.latitude, it.longitude) } },
+                        onClick = {
+                            map?.evaluateJavascript("point()") { answer ->
+                                // Without a map (no internet), the proposed point
+                                val (lat, lon) = parsePoint(answer) ?: (latitude to longitude)
+                                onSave(lat, lon)
+                            }
+                        },
                         enabled = map != null
                     ) { Text(stringResource(R.string.presence_point_save)) }
                 }
@@ -96,68 +90,44 @@ fun HomePointDialog(
     }
 }
 
+@SuppressLint("SetJavaScriptEnabled") // only the app's own page runs, see its Content-Security-Policy
 @Composable
-private fun HomeMap(latitude: Double, longitude: Double, onReady: (MapLibreMap) -> Unit, modifier: Modifier) {
+private fun HomeMap(latitude: Double, longitude: Double, onReady: (WebView) -> Unit, modifier: Modifier) {
     val context = LocalContext.current
-    // The circle where the phone counts as at home, at the current zoom
-    var radius by remember { mutableFloatStateOf(0f) }
     val view = remember {
-        MapLibre.getInstance(context)
-        MapView(context).apply {
-            onCreate(null)
-            getMapAsync { map ->
-                map.uiSettings.isRotateGesturesEnabled = false
-                map.uiSettings.isTiltGesturesEnabled = false
-                map.cameraPosition = CameraPosition.Builder().target(LatLng(latitude, longitude)).zoom(START_ZOOM).build()
-                fun measure() {
-                    val center = map.cameraPosition.target ?: return
-                    val edge = LatLng(center.latitude + HomePresence.RADIUS_METERS / METERS_PER_DEGREE, center.longitude)
-                    radius = abs(map.projection.toScreenLocation(center).y - map.projection.toScreenLocation(edge).y)
-                }
-                map.addOnCameraMoveListener { measure() }
-                map.setStyle(MAP_STYLE) {
-                    measure()
-                    onReady(map)
-                }
-            }
-        }
-    }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(lifecycle, view) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_START -> view.onStart()
-                Lifecycle.Event.ON_RESUME -> view.onResume()
-                Lifecycle.Event.ON_PAUSE -> view.onPause()
-                Lifecycle.Event.ON_STOP -> view.onStop()
-                else -> {}
-            }
-        }
-        // Brings the view to the current state at once
-        lifecycle.addObserver(observer)
-        onDispose {
-            lifecycle.removeObserver(observer)
-            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) view.onPause()
-            if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) view.onStop()
-            view.onDestroy()
-        }
-    }
+        val assets = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
+            .build()
+        WebView(context).apply {
+            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            settings.javaScriptEnabled = true
+            settings.allowContentAccess = false
+            webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
+                    assets.shouldInterceptRequest(request.url)
 
-    val color = MaterialTheme.colorScheme.error
-    Box(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
-        AndroidView(factory = { view }, modifier = Modifier.fillMaxSize())
-        Canvas(Modifier.fillMaxSize()) {
-            drawCircle(color.copy(alpha = 0.15f), radius)
-            drawCircle(color, radius, style = Stroke(2.dp.toPx()))
+                /** The credits of the map open in the browser */
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, request.url))
+                    } catch (_: ActivityNotFoundException) {
+                    }
+                    return true
+                }
+
+                override fun onPageFinished(view: WebView, url: String) {
+                    view.evaluateJavascript("start($latitude, $longitude, ${HomePresence.RADIUS_METERS})", null)
+                    onReady(view)
+                }
+            }
+            loadUrl(MAP_PAGE)
         }
-        // Its tip is at the bottom (2/24 of margin): that is what marks the place
-        Icon(
-            painterResource(R.drawable.ic_location_on),
-            contentDescription = null,
-            tint = color,
-            modifier = Modifier
-                .size(48.dp)
-                .offset(y = (-20).dp)
-        )
     }
+    AndroidView(factory = { view }, modifier = modifier, onRelease = { it.destroy() })
+}
+
+/** "[41.72,1.84]" as the page answers; null when the map could not be shown */
+internal fun parsePoint(json: String?): Pair<Double, Double>? {
+    val numbers = json?.removeSurrounding("[", "]")?.split(',')?.map { it.trim().toDoubleOrNull() ?: return null }
+    return if (numbers?.size == 2) numbers[0] to numbers[1] else null
 }

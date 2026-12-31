@@ -18,7 +18,7 @@ android {
         applicationId = "com.crashbit.pvpccheap4"
         minSdk = 34
         targetSdk = 37
-        versionCode = 9
+        versionCode = 10
         versionName = "1.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -84,7 +84,7 @@ android {
 dependencies {
     // Core
     implementation(libs.androidx.core.ktx)
-    implementation(libs.maplibre.android)
+    implementation(libs.androidx.webkit)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
 

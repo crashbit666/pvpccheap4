@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<!-- The map to see and move the home. MapLibre GL JS 6.23.1 is next to this file; only the
+     tiles come from the internet. The app calls start() and then point(). -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org; connect-src 'self' https://tiles.openfreemap.org">
+<link rel="stylesheet" href="maplibre-gl.css">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #e8e6e1; }
+  /* Not a percentage of the body: a WebView may give it no height */
+  #map { position: fixed; inset: 0; }
+  #circle, #pin { position: fixed; left: 50%; top: 50%; pointer-events: none; }
+  #circle { transform: translate(-50%, -50%); border: 2px solid #c62828; background: #c6282826; border-radius: 50%; box-sizing: border-box; }
+  /* The tip of the pin (22 of 24) marks the place */
+  #pin { width: 48px; height: 48px; margin: -44px 0 0 -24px; fill: #c62828; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="circle"></div>
+<svg id="pin" viewBox="0 0 24 24"><path d="M12,2C8.13,2 5,5.13 5,9c0,5.25 7,13 7,13s7,-7.75 7,-13c0,-3.87 -3.13,-7 -7,-7zM12,11.5c-1.38,0 -2.5,-1.12 -2.5,-2.5s1.12,-2.5 2.5,-2.5 2.5,1.12 2.5,2.5 -1.12,2.5 -2.5,2.5z"/></svg>
+<script type="module">
+  import { Map } from './maplibre-gl.mjs';
+  let map;
+  window.start = (latitude, longitude, meters) => {
+    if (map) return;
+    map = new Map({
+      container: 'map',
+      style: 'https://tiles.openfreemap.org/styles/liberty',
+      center: [longitude, latitude],
+      zoom: 15.7,
+      dragRotate: false,
+      touchPitch: false,
+      attributionControl: { compact: true }
+    });
+    map.touchZoomRotate.disableRotation();
+    // The circle where the phone counts as at home, at the current zoom
+    const draw = () => {
+      const center = map.getCenter();
+      const edge = map.project([center.lng, center.lat + meters / 111320]);
+      const size = 2 * Math.abs(map.project(center).y - edge.y) + 'px';
+      Object.assign(document.getElementById('circle').style, { width: size, height: size });
+    };
+    map.on('move', draw);
+    draw();
+  };
+  window.point = () => {
+    if (!map) return null;
+    const center = map.getCenter();
+    return [center.lat, center.lng];
+  };
+</script>
+</body>
+</html>

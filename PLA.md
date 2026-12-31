@@ -108,7 +108,7 @@ fet i afegeix la data.
       l'avís es quedava en una cua que s'atura amb el mòbil adormit (31/12:
       gairebé 4 h de retard). Ara s'envia en detectar el canvi i cada hora es
       comprova la posició. El punt de casa es veu i es mou en un mapa
-      (MapLibre i OpenFreeMap). Falta: provar-ho tota una nit fora de casa.
+      (MapLibre GL JS dins un WebView, sense codi natiu, i OpenFreeMap). Falta: provar-ho tota una nit fora de casa.
 - [ ] **Menú de Compte** ordenat en pàgines (app 1.7): casa, compte i app.
       *Codi fet 30/12/2026.*
 - [x] **Gràfics per dispositiu**: botó de gràfics a cada dispositiu; per a
