@@ -185,6 +185,25 @@ fet i afegeix la data.
       el PVPC continua sent horari (24 preus el 23/10/2026). Les regles
       encenen per hores: les franges curtes es fan mitjana dins l'hora i una
       hora només compta si la tenen sencera. *Fet 24/10/2026.*
+- [x] Preus reals, amb impostos (a Espanya): impost elèctric i IVA, IGIC o
+      IPSI segons la zona (`services/bill.rs`). Pantalla «Com funciona la
+      factura»: cada hora per parts (energia, peatges i càrrecs, marge,
+      impostos), punta/pla/vall, impostos i la part fixa segons la potència
+      contractada (`homes.power_kw`). Comprovat amb una factura real del
+      PVPC de novembre de 2026. *Fet 31/12/2026 (versió 1.8).*
+      **Cada gener** (i quan surti una ordre nova) cal afegir a `REGULATED`
+      els peatges i càrrecs de potència de l'any, del BOE. Pendent: el
+      finançament del bo social de 2027 (encara no publicat; hi ha el de
+      2026) i confirmar l'IPSI de Ceuta amb la seva ordenança (1 %, com
+      Melilla).
+      L'energia es reparteix en mercat i altres costos (fitxer del PVPC de
+      REE: sèries `pvpcmarket-` i `system-`), i les tarifes indexades sumen
+      els serveis d'ajust i els pagaments per capacitat de cada hora.
+      Bo social (només PVPC): la casa diu si en té, el tipus de llar i el
+      consum anual de la factura; el descompte s'aplica a la part fixa i a
+      l'energia fins al límit, abans d'impostos. Els percentatges tenen
+      data: 42,5 % i 57,5 % fins al 31/1/2027, 35 % i 50 % després
+      (`Social::rate`); **cal revisar-los si es prorroguen**.
 - [ ] Si la factura passa a quarts d'hora (PVPC o indexades), programar i
       executar per quarts: `scheduled_executions` per franja i el cron cada
       15 min.

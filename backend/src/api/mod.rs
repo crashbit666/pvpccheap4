@@ -32,6 +32,8 @@ pub fn config(cfg: &mut web::ServiceConfig) {
             .service(auth::me)
             .service(auth::change_email)
             .service(auth::change_zone)
+            .service(auth::change_power)
+            .service(auth::change_social)
             .service(auth::forgot_password)
             .service(auth::change_password)
             .service(auth::delete_account),
@@ -114,6 +116,7 @@ pub fn config(cfg: &mut web::ServiceConfig) {
         web::scope("/api/prices")
             .service(prices::get_prices)
             .service(prices::get_current_price)
+            .service(prices::get_bill)
             .service(prices::list_zones)
             .service(prices::get_price_summary)
             .service(prices::get_cheapest_hours)

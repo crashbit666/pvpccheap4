@@ -48,6 +48,9 @@ data class Account(
     /** €/kWh the retailer adds to an indexed tariff */
     @SerialName("tariff_margin")
     val tariffMargin: Double = 0.0,
+    /** Contracted power of the home, kW; null until its owner sets it */
+    @SerialName("power_kw")
+    val powerKw: Double? = null,
     /** End of the store subscription ("2026-11-23 11:00:00"), if any */
     @SerialName("premium_until")
     val premiumUntil: String? = null,
@@ -172,6 +175,109 @@ data class PriceData(
     val price: Double,
     @SerialName("price_formatted")
     val priceFormatted: String
+)
+
+/** How the bill is built on a day: each hour by parts, the taxes and the fixed part */
+@Serializable
+data class Bill(
+    val date: String,
+    val zone: String,
+    val country: String,
+    /** [Tariff] id */
+    val tariff: String,
+    /** Null where prices come without taxes (outside Spain) */
+    val taxes: BillTaxes? = null,
+    val hours: List<BillHour> = emptyList(),
+    val fixed: BillFixed? = null,
+    /** The social bonus of the home, already taken off [hours] and [fixed] */
+    val social: BillSocial? = null,
+    /** The yearly energy the social bonus can cover, by household */
+    @SerialName("social_limits_kwh")
+    val socialLimitsKwh: List<Int> = emptyList()
+)
+
+@Serializable
+data class BillSocial(
+    /** "vulnerable" or "severe" */
+    val level: String,
+    /** The discount in force */
+    val rate: Double,
+    @SerialName("limit_kwh")
+    val limitKwh: Int,
+    @SerialName("yearly_kwh")
+    val yearlyKwh: Double? = null,
+    /** How much of the energy has the discount (1 = all) */
+    val share: Double = 1.0
+)
+
+@Serializable
+data class ChangeSocialRequest(
+    val level: String,
+    @SerialName("limit_kwh")
+    val limitKwh: Int? = null,
+    @SerialName("yearly_kwh")
+    val yearlyKwh: Double? = null
+)
+
+@Serializable
+data class BillTaxes(
+    val electricity: Double,
+    /** The general tax of the territory */
+    val vat: Double,
+    /** "iva", "igic" or "ipsi" */
+    @SerialName("vat_name")
+    val vatName: String
+)
+
+/** What the price of an hour is made of, €/kWh */
+@Serializable
+data class BillHour(
+    val hour: Int,
+    /** The electricity in the market */
+    val market: Double,
+    /** The other costs of supplying it */
+    val system: Double = 0.0,
+    val tolls: Double = 0.0,
+    val margin: Double = 0.0,
+    val taxes: Double = 0.0,
+    val total: Double,
+    /** "peak", "flat" or "valley" */
+    val period: String? = null
+)
+
+/** The fixed part of the bill for a contracted power */
+@Serializable
+data class BillFixed(
+    @SerialName("power_kw")
+    val powerKw: Double,
+    /** False while the home has not said its power and this is an example */
+    @SerialName("power_set")
+    val powerSet: Boolean = false,
+    /** Since when the regulated prices apply (YYYY-MM-DD) */
+    @SerialName("valid_from")
+    val validFrom: String,
+    @SerialName("per_day")
+    val perDay: FixedCosts
+)
+
+/** Euros a day */
+@Serializable
+data class FixedCosts(
+    val power: Double,
+    @SerialName("retail_margin")
+    val retailMargin: Double = 0.0,
+    val social: Double = 0.0,
+    val meter: Double = 0.0,
+    /** What the social bonus takes off */
+    val discount: Double = 0.0,
+    val taxes: Double = 0.0,
+    val total: Double
+)
+
+@Serializable
+data class ChangePowerRequest(
+    @SerialName("power_kw")
+    val powerKw: Double?
 )
 
 // Integration models

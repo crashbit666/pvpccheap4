@@ -38,6 +38,7 @@ import com.crashbit.pvpccheap4.ui.screens.account.AccountSection
 import com.crashbit.pvpccheap4.ui.screens.devices.AddIntegrationScreen
 import com.crashbit.pvpccheap4.ui.screens.devices.DeviceHistoryScreen
 import com.crashbit.pvpccheap4.ui.screens.devices.DevicesScreen
+import com.crashbit.pvpccheap4.ui.screens.prices.BillGuideScreen
 import com.crashbit.pvpccheap4.ui.screens.prices.PricesScreen
 import com.crashbit.pvpccheap4.ui.screens.rules.AddRuleScreen
 import com.crashbit.pvpccheap4.ui.screens.rules.RulesScreen
@@ -49,6 +50,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object RulesKey : NavKey
 @Serializable data object ScheduleKey : NavKey
 @Serializable data object PricesKey : NavKey
+@Serializable data object BillGuideKey : NavKey
 @Serializable data object AccountKey : NavKey
 @Serializable data class AccountSectionKey(val section: AccountSection) : NavKey
 @Serializable data object AddIntegrationKey : NavKey
@@ -205,7 +207,8 @@ fun MainScreen(
                     )
                 }
                 entry<ScheduleKey> { ScheduleScreen() }
-                entry<PricesKey> { PricesScreen() }
+                entry<PricesKey> { PricesScreen(onOpenBill = { backStack.add(BillGuideKey) }) }
+                entry<BillGuideKey> { BillGuideScreen(onNavigateBack = { backStack.removeLastOrNull() }) }
             }
         )
     }

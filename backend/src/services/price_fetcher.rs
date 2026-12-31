@@ -1,7 +1,8 @@
 //! Price series from their sources, stored in `prices` (see services::tariff):
 //! - ESIOS indicator 1001: the PVPC of each Spanish zone, by hour
 //! - ESIOS indicator 600: the Iberian day-ahead market, in 15-minute slots
-//! - REE's PVPC file (archive 70): the hourly tolls and charges of 2.0TD
+//! - REE's PVPC file (archive 70): the hourly tolls and charges of 2.0TD,
+//!   the market part of the PVPC and the system costs every retailer pays
 //! - ENTSO-E (document A44): the day-ahead market of the European zones,
 //!   only when ENTSOE_TOKEN is set
 //!
@@ -15,7 +16,9 @@
 use crate::db::DbPool;
 use crate::models::Price;
 use crate::schema::prices;
-use crate::services::tariff::{combine, hours_between, spot_series, tolls_series};
+use crate::services::tariff::{
+    combine, hours_between, pvpc_market_series, spot_series, system_series, tolls_series,
+};
 use crate::zones::{Market, ZONES, Zone};
 use chrono::{DateTime, Duration, NaiveDate, NaiveDateTime, TimeZone, Utc};
 use chrono_tz::Europe::Madrid;
@@ -240,7 +243,10 @@ fn start_of(date: NaiveDate) -> NaiveDateTime {
 /// The series follows Canary time: REE labels it one hour early
 fn is_canary(series: &str) -> bool {
     let canarias = crate::zones::get("canarias");
-    series == canarias.code || series == tolls_series(canarias)
+    series == canarias.code
+        || series == tolls_series(canarias)
+        || series == pvpc_market_series(canarias)
+        || series == system_series(canarias)
 }
 
 /// Engine-time span of a source day of the series
@@ -354,23 +360,53 @@ struct PvpcFile {
     hours: Vec<PvpcFileHour>,
 }
 
-#[derive(Deserialize)]
+/// One hour of the file, €/MWh. Each figure comes twice: PCB for the
+/// Peninsula, Canaries and Balearics, CYM for Ceuta and Melilla (whose peak
+/// periods are an hour later).
+#[derive(Deserialize, Default)]
 struct PvpcFileHour {
     #[serde(rename = "Dia")]
     day: String,
     #[serde(rename = "Hora")]
     hour: String,
-    /// Tolls and charges, €/MWh, Peninsula, Canaries and Balearics
+    /// Tolls and charges
     #[serde(rename = "TEUPCB")]
     tolls_pcb: String,
-    /// Same for Ceuta and Melilla, whose peak periods are an hour later
     #[serde(rename = "TEUCYM")]
     tolls_cym: String,
+    /// Day-ahead and intraday market
+    #[serde(rename = "PMHPCB", default)]
+    market_pcb: String,
+    #[serde(rename = "PMHCYM", default)]
+    market_cym: String,
+    /// System costs: adjustment services, market and system operators,
+    /// interruptibility and capacity payments
+    #[serde(rename = "SAHPCB", default)]
+    adjustment_pcb: String,
+    #[serde(rename = "SAHCYM", default)]
+    adjustment_cym: String,
+    #[serde(rename = "FOMPCB", default)]
+    market_operator_pcb: String,
+    #[serde(rename = "FOMCYM", default)]
+    market_operator_cym: String,
+    #[serde(rename = "FOSPCB", default)]
+    system_operator_pcb: String,
+    #[serde(rename = "FOSCYM", default)]
+    system_operator_cym: String,
+    #[serde(rename = "INTPCB", default)]
+    interruptibility_pcb: String,
+    #[serde(rename = "INTCYM", default)]
+    interruptibility_cym: String,
+    #[serde(rename = "PCAPPCB", default)]
+    capacity_pcb: String,
+    #[serde(rename = "PCAPCYM", default)]
+    capacity_cym: String,
 }
 
 /// Tolls and charges of 2.0TD by hour, from REE's daily PVPC file (it needs
 /// no token). They follow the tariff periods, weekends and national holidays,
-/// and REE updates them when the regulator changes them.
+/// and REE updates them when the regulator changes them. With them come the
+/// market part of the PVPC and the system costs of the hour.
 async fn fetch_tolls(
     client: &reqwest::Client,
     date: NaiveDate,
@@ -412,20 +448,53 @@ fn parse_tolls(file: PvpcFile) -> Result<Vec<PriceData>, PriceFetchError> {
         let t = start_of(day) + Duration::hours(hour);
         let pcb = number(&h.tolls_pcb).map_err(|_| bad("Bad tolls"))? / 1000.0;
         let cym = number(&h.tolls_cym).map_err(|_| bad("Bad tolls"))? / 1000.0;
+        // The parts of the energy are extras: an hour without them keeps its tolls
+        let sum = |parts: [&str; 5]| -> Option<f64> {
+            let mut total = 0.0;
+            for p in parts {
+                total += number(p).ok()?;
+            }
+            Some(total / 1000.0)
+        };
+        let market = (
+            number(&h.market_pcb).ok().map(|v| v / 1000.0),
+            number(&h.market_cym).ok().map(|v| v / 1000.0),
+        );
+        let system = (
+            sum([
+                &h.adjustment_pcb,
+                &h.market_operator_pcb,
+                &h.system_operator_pcb,
+                &h.interruptibility_pcb,
+                &h.capacity_pcb,
+            ]),
+            sum([
+                &h.adjustment_cym,
+                &h.market_operator_cym,
+                &h.system_operator_cym,
+                &h.interruptibility_cym,
+                &h.capacity_cym,
+            ]),
+        );
         for zone in ZONES.iter().filter(|z| z.is_spain()) {
-            let series = tolls_series(zone);
-            let (timestamp, price) = match zone.code {
-                "ceuta" | "melilla" => (t, cym),
-                _ if is_canary(&series) => (t + Duration::hours(1), pcb),
-                _ => (t, pcb),
-            };
-            prices.push(PriceData {
-                timestamp,
-                price,
-                series,
-                minutes: 60,
-                source: "ree",
-            });
+            let cym_zone = matches!(zone.code, "ceuta" | "melilla");
+            let pick = |(p, c): (Option<f64>, Option<f64>)| if cym_zone { c } else { p };
+            let values = [
+                (tolls_series(zone), pick((Some(pcb), Some(cym)))),
+                (pvpc_market_series(zone), pick(market)),
+                (system_series(zone), pick(system)),
+            ];
+            for (series, price) in values {
+                let Some(price) = price else { continue };
+                let shift = Duration::hours(if is_canary(&series) { 1 } else { 0 });
+                prices.push(PriceData {
+                    timestamp: t + shift,
+                    price,
+                    series,
+                    minutes: 60,
+                    source: "ree",
+                });
+            }
         }
     }
     Ok(merge_duplicate_slots(prices))
@@ -752,6 +821,13 @@ mod tests {
             hour: h.into(),
             tolls_pcb: pcb.into(),
             tolls_cym: cym.into(),
+            market_pcb: "122,17".into(),
+            adjustment_pcb: "18,17".into(),
+            market_operator_pcb: "0,05".into(),
+            system_operator_pcb: "0,24".into(),
+            interruptibility_pcb: "0,00".into(),
+            capacity_pcb: "0,95".into(),
+            ..Default::default()
         };
         let file = PvpcFile {
             hours: vec![
@@ -771,6 +847,12 @@ mod tests {
         // The Canaries' 10:00 peak is 11:00 in Madrid
         assert_eq!(find("tolls-canarias", 11), Some(0.09755));
         assert_eq!(find("tolls-canarias", 10), None);
+        // The market part of the PVPC and the system costs of the hour
+        assert_eq!(find("pvpcmarket-peninsula", 10), Some(0.12217));
+        assert!((find("system-peninsula", 10).unwrap() - 0.01941).abs() < 1e-9);
+        assert_eq!(find("system-canarias", 11).map(|p| p > 0.0), Some(true));
+        // Ceuta's are missing in this file: its tolls are still stored
+        assert_eq!(find("system-ceuta", 10), None);
     }
 
     #[test]

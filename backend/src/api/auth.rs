@@ -301,6 +301,7 @@ pub async fn me(pool: web::Data<DbPool>, home: HomeAccess) -> impl Responder {
             "zone": tariff.zone.code,
             "tariff": tariff.kind.as_str(),
             "tariff_margin": tariff.margin,
+            "power_kw": tariff.power_kw,
             // Rules written in plain words: paid, and the server needs an API key
             "ai_rules_available": crate::services::rule_assistant::is_configured(),
         })),
@@ -428,6 +429,88 @@ pub async fn change_zone(
         "tariff": tariff.kind.as_str(),
         "tariff_margin": tariff.margin,
     }))
+}
+
+#[derive(Deserialize)]
+pub struct ChangePowerRequest {
+    /// kW; null forgets it
+    pub power_kw: Option<f64>,
+}
+
+/// The contracted power of the home, for the fixed part of its bill
+#[put("/power")]
+pub async fn change_power(
+    pool: web::Data<DbPool>,
+    home: HomeAccess,
+    item: web::Json<ChangePowerRequest>,
+) -> impl Responder {
+    if let Err(response) = home.owner_only() {
+        return response;
+    }
+    if item
+        .power_kw
+        .is_some_and(|kw| !(kw > 0.0 && kw <= crate::services::bill::MAX_POWER_KW))
+    {
+        return HttpResponse::BadRequest().body("Power out of range");
+    }
+    let Ok(mut conn) = pool.get() else {
+        return HttpResponse::InternalServerError().body("Database connection error");
+    };
+    match diesel::update(homes::table.find(home.home_id))
+        .set(homes::power_kw.eq(item.power_kw))
+        .execute(&mut conn)
+    {
+        Ok(_) => HttpResponse::Ok().json(serde_json::json!({"power_kw": item.power_kw})),
+        Err(_) => HttpResponse::InternalServerError().body("Error saving the power"),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct ChangeSocialRequest {
+    /// "none", "vulnerable" or "severe"
+    pub level: String,
+    /// One of crate::services::bill::SOCIAL_LIMITS_KWH
+    pub limit_kwh: Option<i32>,
+    /// What the home uses in a year, kWh; null when unknown
+    pub yearly_kwh: Option<f64>,
+}
+
+/// The social bonus of the home: its prices and savings are worked out with
+/// the discount
+#[put("/social")]
+pub async fn change_social(
+    pool: web::Data<DbPool>,
+    home: HomeAccess,
+    item: web::Json<ChangeSocialRequest>,
+) -> impl Responder {
+    use crate::services::bill::SOCIAL_LIMITS_KWH;
+    if let Err(response) = home.owner_only() {
+        return response;
+    }
+    if !["none", "vulnerable", "severe"].contains(&item.level.as_str())
+        || item
+            .limit_kwh
+            .is_some_and(|l| !SOCIAL_LIMITS_KWH.contains(&l))
+        || item
+            .yearly_kwh
+            .is_some_and(|kwh| !(kwh > 0.0 && kwh <= 100_000.0))
+    {
+        return HttpResponse::BadRequest().body("Invalid social bonus");
+    }
+    let Ok(mut conn) = pool.get() else {
+        return HttpResponse::InternalServerError().body("Database connection error");
+    };
+    match diesel::update(homes::table.find(home.home_id))
+        .set((
+            homes::social_bonus.eq(&item.level),
+            homes::social_limit_kwh.eq(item.limit_kwh),
+            homes::yearly_kwh.eq(item.yearly_kwh),
+        ))
+        .execute(&mut conn)
+    {
+        Ok(_) => HttpResponse::Ok().json(serde_json::json!({"level": item.level})),
+        Err(_) => HttpResponse::InternalServerError().body("Error saving the social bonus"),
+    }
 }
 
 #[derive(Deserialize)]

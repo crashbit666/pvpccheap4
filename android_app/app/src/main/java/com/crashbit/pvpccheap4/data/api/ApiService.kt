@@ -27,6 +27,9 @@ import com.crashbit.pvpccheap4.data.model.LoginRequest
 import com.crashbit.pvpccheap4.data.model.PhoneStateRequest
 import com.crashbit.pvpccheap4.data.model.Presence
 import com.crashbit.pvpccheap4.data.model.PriceData
+import com.crashbit.pvpccheap4.data.model.Bill
+import com.crashbit.pvpccheap4.data.model.ChangePowerRequest
+import com.crashbit.pvpccheap4.data.model.ChangeSocialRequest
 import com.crashbit.pvpccheap4.data.model.ProviderStatus
 import com.crashbit.pvpccheap4.data.model.RegisterPhoneRequest
 import com.crashbit.pvpccheap4.data.model.RegisterRequest
@@ -137,6 +140,18 @@ interface ApiService {
 
     @GET("api/prices")
     suspend fun getPricesTomorrow(@Query("date") date: String): Response<List<PriceData>>
+
+    /** How the bill of the home's tariff is built on a day (today when null) */
+    @GET("api/prices/bill")
+    suspend fun getBill(@Query("date") date: String? = null): Response<Bill>
+
+    /** The contracted power of the home, for the fixed part of its bill */
+    @PUT("api/auth/power")
+    suspend fun changePower(@Body request: ChangePowerRequest): Response<Unit>
+
+    /** The social bonus of the home; its prices come with the discount */
+    @PUT("api/auth/social")
+    suspend fun changeSocial(@Body request: ChangeSocialRequest): Response<Unit>
 
     /** Zones served and the tariffs each offers (public) */
     @GET("api/prices/zones")

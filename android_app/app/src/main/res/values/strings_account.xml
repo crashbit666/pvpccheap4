@@ -136,7 +136,7 @@
     <string name="account_tariff_indexed_help">Your bill follows the day-ahead market (OMIE) hour by hour. The app adds the tolls and charges of each hour (peak, standard, off-peak) and the margin below.</string>
     <string name="account_tariff_market_help">The app uses the day-ahead price of your country (ENTSO-E) and adds the margin below.</string>
     <string name="account_tariff_margin">Margin</string>
-    <string name="account_tariff_margin_help">What your retailer adds per kWh (see your contract). If you don\'t know it, leave it empty: the cheapest hours are the same.</string>
+    <string name="account_tariff_margin_help">What your retailer adds per kWh, before taxes (see your contract). If you don\'t know it, leave it empty: the cheapest hours are the same.</string>
     <string name="account_tariff_margin_value">%1$.3f €/kWh</string>
     <string name="account_tariff_changed">Tariff saved: the rules are being rescheduled</string>
     <string name="account_save">Save</string>

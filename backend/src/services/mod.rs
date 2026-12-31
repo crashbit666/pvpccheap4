@@ -1,5 +1,6 @@
 pub mod auth;
 pub mod automation_engine;
+pub mod bill;
 pub mod credentials;
 pub mod google_play;
 pub mod homes;

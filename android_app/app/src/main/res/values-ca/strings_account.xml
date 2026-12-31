@@ -136,7 +136,7 @@
     <string name="account_tariff_indexed_help">La factura segueix el preu del mercat diari (OMIE) hora a hora. L\'app hi suma els peatges i càrrecs de cada hora (punta, pla i vall) i el marge d\'aquí sota.</string>
     <string name="account_tariff_market_help">L\'app fa servir el preu del mercat diari del teu país (ENTSO-E) i hi suma el marge d\'aquí sota.</string>
     <string name="account_tariff_margin">Marge</string>
-    <string name="account_tariff_margin_help">El que la comercialitzadora hi suma per kWh (mira el contracte). Si no ho saps, deixa-ho buit: les hores més barates són les mateixes.</string>
+    <string name="account_tariff_margin_help">El que la comercialitzadora hi suma per kWh, sense impostos (mira el contracte). Si no ho saps, deixa-ho buit: les hores més barates són les mateixes.</string>
     <string name="account_tariff_margin_value">%1$.3f €/kWh</string>
     <string name="account_tariff_changed">Tarifa desada: les regles es tornen a programar</string>
     <string name="account_save">Desa</string>

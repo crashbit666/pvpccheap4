@@ -136,7 +136,7 @@
     <string name="account_tariff_indexed_help">La factura sigue el precio del mercado diario (OMIE) hora a hora. La app suma los peajes y cargos de cada hora (punta, llano y valle) y el margen de aquí abajo.</string>
     <string name="account_tariff_market_help">La app usa el precio del mercado diario de tu país (ENTSO-E) y le suma el margen de aquí abajo.</string>
     <string name="account_tariff_margin">Margen</string>
-    <string name="account_tariff_margin_help">Lo que la comercializadora suma por kWh (mira el contrato). Si no lo sabes, déjalo vacío: las horas más baratas son las mismas.</string>
+    <string name="account_tariff_margin_help">Lo que la comercializadora suma por kWh, sin impuestos (mira el contrato). Si no lo sabes, déjalo vacío: las horas más baratas son las mismas.</string>
     <string name="account_tariff_margin_value">%1$.3f €/kWh</string>
     <string name="account_tariff_changed">Tarifa guardada: las reglas se vuelven a programar</string>
     <string name="account_save">Guardar</string>

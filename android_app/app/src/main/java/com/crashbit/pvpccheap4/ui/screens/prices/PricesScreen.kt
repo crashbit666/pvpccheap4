@@ -28,7 +28,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -51,6 +56,7 @@ import java.time.LocalTime
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PricesScreen(
+    onOpenBill: () -> Unit = {},
     viewModel: PricesViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -64,6 +70,11 @@ fun PricesScreen(
         topBar = {
             TopAppBar(
                 title = { HomeTitle(stringResource(R.string.main_prices_title)) },
+                actions = {
+                    IconButton(onClick = onOpenBill) {
+                        Icon(painterResource(R.drawable.ic_info), contentDescription = stringResource(R.string.bill_title))
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent
                 )
@@ -102,10 +113,23 @@ fun PricesScreen(
                 )
             }
 
+            // What the prices include, and the way to the explanation of the bill
+            uiState.taxesIncluded?.let { included ->
+                TextButton(
+                    onClick = onOpenBill,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                ) {
+                    Text(
+                        stringResource(if (included) R.string.main_prices_with_taxes else R.string.main_prices_without_taxes),
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(top = 8.dp)
+                    .padding(top = 0.dp)
             ) {
                 if (uiState.isLoading) {
                     CircularProgressIndicator(

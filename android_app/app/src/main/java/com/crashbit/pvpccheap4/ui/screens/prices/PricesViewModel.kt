@@ -22,7 +22,9 @@ data class PricesUiState(
     val tomorrowPrices: List<PriceData> = emptyList(),
     val todayCheapestHours: Set<Int> = emptySet(),
     val tomorrowCheapestHours: Set<Int> = emptySet(),
-    val currentPrice: PriceData? = null
+    val currentPrice: PriceData? = null,
+    /** Null until the server says whether the prices include the taxes */
+    val taxesIncluded: Boolean? = null
 )
 
 @HiltViewModel
@@ -71,6 +73,9 @@ class PricesViewModel @Inject constructor(
                         currentPrice = currentPrice,
                         isLoading = false
                     )
+                    (priceRepository.getBill() as? Result.Success)?.let { bill ->
+                        _uiState.value = _uiState.value.copy(taxesIncluded = bill.data.taxes != null)
+                    }
                 }
                 is Result.Error -> {
                     _uiState.value = _uiState.value.copy(

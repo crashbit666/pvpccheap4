@@ -3,6 +3,7 @@ use crate::{
     schema::prices,
     services::{
         auth::Claims,
+        bill::{self, FixedCosts, Social, Taxes},
         homes::HomeAccess,
         price_fetcher::PriceService,
         tariff::{self, HourPrice, Tariff},
@@ -109,6 +110,77 @@ impl PriceResponse {
     }
 }
 
+/// What the price of an hour is made of, €/kWh
+#[derive(Serialize)]
+pub struct BillHour {
+    /// Local hour in the zone
+    pub hour: u32,
+    /// The electricity in the market
+    pub market: f64,
+    /// The other costs of supplying it
+    pub system: f64,
+    pub tolls: f64,
+    pub margin: f64,
+    pub taxes: f64,
+    pub total: f64,
+    /// Toll period: "peak", "flat" or "valley" (Spain)
+    pub period: Option<&'static str>,
+}
+
+/// The fixed part of the bill for a contracted power
+#[derive(Serialize)]
+pub struct FixedInfo {
+    pub power_kw: f64,
+    /// False while the home has not said its power and we show an example
+    pub power_set: bool,
+    /// Since when the regulated prices used apply
+    pub valid_from: String,
+    /// Euros a day
+    pub per_day: FixedCosts,
+}
+
+/// How the bill of a tariff is built: each hour by parts, the taxes and the
+/// fixed part
+#[derive(Serialize)]
+pub struct BillResponse {
+    pub date: String,
+    pub zone: &'static str,
+    pub country: &'static str,
+    pub tariff: &'static str,
+    /// None where prices come without taxes (outside Spain)
+    pub taxes: Option<Taxes>,
+    pub hours: Vec<BillHour>,
+    pub fixed: Option<FixedInfo>,
+    /// The social bonus of the home, already taken off `hours` and `fixed`
+    pub social: Option<SocialInfo>,
+    /// The yearly energy the social bonus can cover, by household
+    pub social_limits_kwh: [i32; 4],
+}
+
+#[derive(Serialize)]
+pub struct SocialInfo {
+    /// "vulnerable" or "severe"
+    pub level: &'static str,
+    /// The discount in force on the day
+    pub rate: f64,
+    pub limit_kwh: i32,
+    pub yearly_kwh: Option<f64>,
+    /// How much of the energy has the discount (1 = all)
+    pub share: f64,
+}
+
+impl SocialInfo {
+    fn new(s: Social, day: NaiveDate) -> Self {
+        Self {
+            level: s.level_name(),
+            rate: s.rate(day),
+            limit_kwh: s.limit_kwh,
+            yearly_kwh: s.yearly_kwh,
+            share: s.share(),
+        }
+    }
+}
+
 #[derive(Serialize)]
 pub struct PriceSummary {
     pub date: String,
@@ -156,6 +228,73 @@ pub async fn get_prices(
         Ok(prices) => HttpResponse::Ok().json(prices),
         Err(response) => *response,
     }
+}
+
+/// How the bill is built on a local day: what each hour's price is made of,
+/// the taxes and the fixed part
+#[get("/bill")]
+pub async fn get_bill(
+    pool: web::Data<DbPool>,
+    home: Option<HomeAccess>,
+    query: web::Query<DateQuery>,
+) -> impl Responder {
+    let tariff = match tariff_param(&pool, home, &query.zone) {
+        Ok(t) => t,
+        Err(response) => return *response,
+    };
+    let date = match date_param(&query.date, &tariff) {
+        Ok(d) => d,
+        Err(response) => return *response,
+    };
+    let Ok(mut conn) = pool.get() else {
+        return HttpResponse::InternalServerError().body("Database connection error");
+    };
+    let (start, end) = tariff.local_day(date);
+    let parts = match tariff.parts(&mut conn, start, end) {
+        Ok(parts) => parts,
+        Err(e) => return HttpResponse::InternalServerError().body(e.to_string()),
+    };
+    let tolls: Vec<f64> = parts.iter().map(|p| p.tolls).collect();
+    let periods = if tariff.zone.is_spain() && tolls.iter().any(|t| *t > 0.0) {
+        bill::periods(&tolls)
+    } else {
+        Vec::new()
+    };
+    let hours = parts
+        .iter()
+        .enumerate()
+        .map(|(i, p)| BillHour {
+            hour: tariff.zone.to_local(p.hour).hour(),
+            market: p.market,
+            system: p.system,
+            tolls: p.tolls,
+            margin: p.margin,
+            taxes: p.taxes,
+            total: p.total(),
+            period: periods.get(i).copied(),
+        })
+        .collect();
+    let power_kw = tariff.power_kw.unwrap_or(bill::DEFAULT_POWER_KW);
+    let fixed =
+        bill::fixed_costs(tariff.zone, tariff.kind, power_kw, tariff.social, date).map(|per_day| {
+            FixedInfo {
+                power_kw,
+                power_set: tariff.power_kw.is_some(),
+                valid_from: bill::regulated_from(date).to_string(),
+                per_day,
+            }
+        });
+    HttpResponse::Ok().json(BillResponse {
+        date: date.to_string(),
+        zone: tariff.zone.code,
+        country: tariff.zone.country,
+        tariff: tariff.kind.as_str(),
+        taxes: tariff.taxes(),
+        hours,
+        fixed,
+        social: tariff.social.map(|s| SocialInfo::new(s, date)),
+        social_limits_kwh: bill::SOCIAL_LIMITS_KWH,
+    })
 }
 
 /// Price of the current hour

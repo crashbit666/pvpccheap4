@@ -83,6 +83,10 @@ diesel::table! {
         tariff -> Text,
         tariff_margin -> Float8,
         created_at -> Timestamp,
+        power_kw -> Nullable<Float8>,
+        social_bonus -> Text,
+        social_limit_kwh -> Nullable<Int4>,
+        yearly_kwh -> Nullable<Float8>,
     }
 }
 
