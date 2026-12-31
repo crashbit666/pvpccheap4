@@ -1,6 +1,7 @@
 package com.crashbit.pvpccheap4.ui.screens.account
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.location.Location
@@ -67,7 +68,7 @@ data class HomePoint(
 
 data class PresenceUiState(
     val presence: Presence? = null,
-    val sleepRisk: SleepRisk? = null,
+    val sleepRisks: List<SleepRisk> = emptyList(),
     val isWorking: Boolean = false,
     val point: HomePoint? = null,
     val message: String? = null
@@ -103,7 +104,7 @@ class PresenceViewModel @Inject constructor(
 
     /** Also when coming back from the settings */
     fun load() {
-        _uiState.value = _uiState.value.copy(sleepRisk = HomePresence.sleepRisk(context))
+        _uiState.value = _uiState.value.copy(sleepRisks = HomePresence.sleepRisks(context))
         viewModelScope.launch { reload() }
     }
 
@@ -230,9 +231,12 @@ fun PresenceCard(onMessage: suspend (String) -> Unit, viewModel: PresenceViewMod
                 Text(stringResource(R.string.presence_point_show))
             }
         }
-        val risk = uiState.sleepRisk
-        if (risk != null && phones.any(::isThisPhone)) {
-            SleepWarning(risk, onOpenSettings = { openAppSettings(context) })
+        if (phones.any(::isThisPhone)) {
+            uiState.sleepRisks.forEach { risk ->
+                SleepWarning(risk, onOpenSettings = {
+                    if (risk == SleepRisk.DATA) openDataSettings(context) else openAppSettings(context)
+                })
+            }
         }
         if (uiState.isWorking) {
             CircularProgressIndicator(Modifier.size(24.dp))
@@ -299,6 +303,18 @@ private fun openAppSettings(context: Context) = context.startActivity(
     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
 )
 
+/** The page of this app with the "Background data" switch */
+private fun openDataSettings(context: Context) = try {
+    context.startActivity(
+        Intent(
+            Settings.ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS,
+            Uri.fromParts("package", context.packageName, null)
+        )
+    )
+} catch (_: ActivityNotFoundException) {
+    openAppSettings(context)
+}
+
 /** Android could stop this phone from reporting: what to change, and where */
 @Composable
 private fun SleepWarning(risk: SleepRisk, onOpenSettings: () -> Unit) {
@@ -306,11 +322,12 @@ private fun SleepWarning(risk: SleepRisk, onOpenSettings: () -> Unit) {
         stringResource(
             when (risk) {
                 SleepRisk.BATTERY -> R.string.presence_sleep_battery
+                SleepRisk.DATA -> R.string.presence_sleep_data
                 SleepRisk.UNUSED -> R.string.presence_sleep_unused
             }
         ),
         style = MaterialTheme.typography.bodyMedium,
-        color = if (risk == SleepRisk.BATTERY) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+        color = MaterialTheme.colorScheme.error
     )
     OutlinedButton(onClick = onOpenSettings) { Text(stringResource(R.string.presence_settings_open)) }
 }

@@ -21,7 +21,8 @@
     <string name="presence_settings_open">Obre la configuració</string>
     <string name="presence_phone_silent">Fa més d\'un dia que aquest mòbil no dona senyals: potser ja no és on diu. Comprova que estigui engegat, amb ubicació i internet, i obre-hi l\'app.</string>
     <string name="presence_sleep_battery">Android està restringint la bateria d\'aquesta app i pot ser que no s\'assabenti de quan surts o arribes a casa. A la configuració, toca Bateria i tria «Optimitzada» o «Sense restriccions».</string>
-    <string name="presence_sleep_unused">Si passes mesos sense obrir l\'app, Android la pot adormir i deixaria d\'avisar de si ets a casa. Per evitar-ho, desactiva a la configuració l\'opció de gestionar l\'app si no es fa servir.</string>
+    <string name="presence_sleep_data">Aquesta app té desactivades les dades en segon pla: sense Wi-Fi no pot avisar de quan surts o arribes a casa. A la configuració, activa «Dades en segon pla» i, si fas servir l\'Estalvi de dades, també «Ús il·limitat de dades mòbils».</string>
+    <string name="presence_sleep_unused">Si passes mesos sense obrir l\'app, Android li traurà el permís d\'ubicació i deixaria d\'avisar de si ets a casa. Per evitar-ho, desactiva a la configuració «Gestiona l\'aplicació si no s\'utilitza».</string>
     <string name="presence_error_load">No s\'han pogut carregar els mòbils</string>
     <string name="presence_error_permission">Falta el permís d\'ubicació «Permet sempre»</string>
     <string name="presence_error_location">No s\'ha trobat una ubicació prou precisa. Comprova que la ubicació estigui activada i torna-ho a provar a prop d\'una finestra.</string>

@@ -21,7 +21,8 @@
     <string name="presence_settings_open">Open settings</string>
     <string name="presence_phone_silent">No news from this phone for more than a day: it may no longer be where it says. Check that it is on, with location and internet, and open the app on it.</string>
     <string name="presence_sleep_battery">Android is restricting this app\'s battery use, so it may not notice when you leave or get home. In the settings, tap Battery and choose “Optimised” or “Unrestricted”.</string>
-    <string name="presence_sleep_unused">If you don\'t open the app for months, Android can put it to sleep and it would stop telling whether you are at home. To avoid it, turn off the option to manage the app when it isn\'t used in the settings.</string>
+    <string name="presence_sleep_data">This app has background data turned off: away from Wi-Fi it can\'t tell when you leave or get home. In the settings, turn on “Background data” and, if you use Data Saver, “Unrestricted mobile data usage” too.</string>
+    <string name="presence_sleep_unused">If you don\'t open the app for months, Android will take its location permission away and it would stop telling whether you are at home. To avoid it, turn off “Manage app if unused” in the settings.</string>
     <string name="presence_error_load">Couldn\'t load the phones</string>
     <string name="presence_error_permission">The “Allow all the time” location permission is missing</string>
     <string name="presence_error_location">Couldn\'t find a precise location. Check that the location is on and try again near a window.</string>

@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.location.Location
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
@@ -53,6 +54,9 @@ enum class SleepRisk {
     /** Battery use "Restricted": Android does not let the app work while it is closed */
     BATTERY,
 
+    /** Background data off (or Data Saver on): away from Wi-Fi, a closed app cannot send anything */
+    DATA,
+
     /** After months without opening the app, Android puts it to sleep and takes the location permission away */
     UNUSED
 }
@@ -94,11 +98,12 @@ class HomePresence @Inject constructor(
         fun hasPermissions(context: Context) =
             hasPreciseLocation(context) && granted(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION)
 
-        /** What in the phone's settings could stop the reports, the worst first; null when nothing does */
-        fun sleepRisk(context: Context): SleepRisk? = when {
-            context.getSystemService(ActivityManager::class.java).isBackgroundRestricted -> SleepRisk.BATTERY
-            !context.packageManager.isAutoRevokeWhitelisted -> SleepRisk.UNUSED
-            else -> null
+        /** What in the phone's settings could stop the reports, the worst first */
+        fun sleepRisks(context: Context): List<SleepRisk> = buildList {
+            if (context.getSystemService(ActivityManager::class.java).isBackgroundRestricted) add(SleepRisk.BATTERY)
+            val dataStatus = context.getSystemService(ConnectivityManager::class.java).restrictBackgroundStatus
+            if (dataStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED) add(SleepRisk.DATA)
+            if (!context.packageManager.isAutoRevokeWhitelisted) add(SleepRisk.UNUSED)
         }
     }
 

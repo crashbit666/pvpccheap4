@@ -102,11 +102,13 @@ fet i afegeix la data.
       i la subscripció són del propietari, i el seu prèmium val per a tota la
       casa. L'app diu de quina casa parla amb la capçalera `X-Home-Id`; sense
       ella (versions anteriors) és la primera casa pròpia.
-      *Codi fet 30/12/2026.* Falta: desplegar (amb còpia de la base de dades
-      abans: la migració mou columnes) i provar-ho amb dos mòbils.
+      *Codi fet i servidor desplegat 30/12/2026.* Falta: provar-ho amb dos
+      mòbils.
 - [ ] **Avisos de sortida i arribada a l'instant** (app 1.7): fins a la 1.6
-      l'avís es quedava en una cua que s'atura amb el mòbil adormit (31/12:
-      gairebé 4 h de retard). Ara s'envia en detectar el canvi i cada hora es
+      l'avís es quedava en una cua que s'atura amb el mòbil adormit. El retard
+      de gairebé 4 h del 31/12 va ser perquè, a més, l'app tenia les dades en
+      segon pla desactivades: sense Wi-Fi no podia enviar res. Ara l'app avisa
+      de tot el que ho pot impedir (dades, bateria i permisos per falta d'ús). Ara s'envia en detectar el canvi i cada hora es
       comprova la posició. El punt de casa es veu i es mou en un mapa
       (MapLibre GL JS dins un WebView, sense codi natiu, i OpenFreeMap). Falta: provar-ho tota una nit fora de casa.
 - [ ] **Menú de Compte** ordenat en pàgines (app 1.7): casa, compte i app.
