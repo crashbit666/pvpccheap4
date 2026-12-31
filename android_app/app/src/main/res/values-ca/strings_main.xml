@@ -30,4 +30,8 @@
     <string name="main_error_prices_tomorrow">No s\'han pogut carregar els preus de demà</string>
     <string name="main_error_cheapest_hours">No s\'han pogut carregar les hores més barates</string>
     <string name="main_status_away">Ningú a casa</string>
+    <string name="main_cheap_title">Hores barates de demà</string>
+    <string name="main_cheap_text">Demà les hores més barates són %1$s. Des de %2$s.</string>
+    <string name="main_cheap_channel_name">Preus de demà</string>
+    <string name="main_cheap_channel_description">Cada vespre, quines seran les hores més barates de demà</string>
 </resources>

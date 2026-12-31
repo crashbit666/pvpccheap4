@@ -38,7 +38,7 @@ pub async fn check_key() -> Result<(), String> {
     let Some(key) = env("BREVO_API_KEY") else {
         return Err("BREVO_API_KEY is not set".to_string());
     };
-    let response = reqwest::Client::new()
+    let response = crate::http::client()
         .get("https://api.brevo.com/v3/smtp/statistics/aggregatedReport?days=1")
         .timeout(Duration::from_secs(20))
         .header("api-key", key)
@@ -57,7 +57,7 @@ pub async fn send(to: &str, subject: &str, text: &str) -> Result<(), String> {
         return Err("Email is not configured".to_string());
     };
     let name = env("MAIL_FROM_NAME").unwrap_or_else(|| "PVPC Cheap".to_string());
-    let response = reqwest::Client::new()
+    let response = crate::http::client()
         .post(API_URL)
         .timeout(Duration::from_secs(20))
         .header("api-key", key)

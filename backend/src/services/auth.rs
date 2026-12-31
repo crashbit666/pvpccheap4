@@ -6,7 +6,12 @@ use jsonwebtoken::{EncodingKey, Header, encode};
 use serde::{Deserialize, Serialize};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use actix_web::{FromRequest, HttpRequest, dev::Payload, error::ErrorUnauthorized, web};
+use actix_web::{
+    FromRequest, HttpRequest,
+    dev::Payload,
+    error::{ErrorServiceUnavailable, ErrorUnauthorized},
+    web,
+};
 use diesel::prelude::*;
 use jsonwebtoken::{DecodingKey, Validation, decode};
 use std::{future::Future, pin::Pin};
@@ -63,11 +68,11 @@ fn decode_token(req: &HttpRequest) -> Result<Claims, actix_web::Error> {
         .get("Authorization")
         .ok_or_else(|| ErrorUnauthorized("No Auth header"))?
         .to_str()
-        .map_err(|_| ErrorUnauthorized("Invalid Auth header"))?
-        .replace("Bearer ", "");
+        .map_err(|_| ErrorUnauthorized("Invalid Auth header"))?;
+    let token_str = token_str.strip_prefix("Bearer ").unwrap_or(token_str);
 
     decode::<Claims>(
-        &token_str,
+        token_str,
         &DecodingKey::from_secret(jwt_secret().as_bytes()),
         &Validation::default(),
     )
@@ -91,16 +96,23 @@ impl FromRequest for Claims {
                 .sub
                 .parse()
                 .map_err(|_| ErrorUnauthorized("Invalid Token"))?;
-            let current = web::block(move || -> Option<i32> {
-                let mut conn = pool.get().ok()?;
+            // Three answers, not two: the database failing is not the session
+            // expiring, and the app logs out on 401
+            let current = web::block(move || -> Result<Option<i32>, String> {
+                let mut conn = pool.get().map_err(|e| e.to_string())?;
                 users::table
                     .find(user_id)
                     .select(users::token_version)
                     .first(&mut conn)
-                    .ok()
+                    .optional()
+                    .map_err(|e| e.to_string())
             })
             .await
-            .map_err(|_| ErrorUnauthorized("Invalid Token"))?;
+            .map_err(|_| ErrorServiceUnavailable("Try again in a moment"))?
+            .map_err(|e| {
+                log::error!("Could not check a session: {}", e);
+                ErrorServiceUnavailable("Try again in a moment")
+            })?;
             match current {
                 Some(version) if version == claims.ver => Ok(claims),
                 _ => Err(ErrorUnauthorized("Session expired")),

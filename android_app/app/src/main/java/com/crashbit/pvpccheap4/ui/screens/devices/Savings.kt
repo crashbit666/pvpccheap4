@@ -14,6 +14,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SuggestionChip
@@ -35,6 +36,7 @@ import com.crashbit.pvpccheap4.data.model.Device
 import com.crashbit.pvpccheap4.data.model.HomeInfo
 import com.crashbit.pvpccheap4.ui.screens.homes.HomeDropdown
 import com.crashbit.pvpccheap4.data.model.Savings
+import java.time.LocalDate
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -57,9 +59,24 @@ private val typicalPower = listOf(
     R.string.devices_appliance_dehumidifier to 300
 )
 
-/** This month: how much cheaper the rules ran than the average price. */
+/** The stretch of time the savings card adds up */
+enum class SavingsPeriod(val label: Int) {
+    THIS_MONTH(R.string.devices_savings_this_month),
+    LAST_MONTH(R.string.devices_savings_last_month),
+    THIS_YEAR(R.string.devices_savings_this_year);
+
+    /** First and last day, both included */
+    fun range(today: LocalDate): Pair<LocalDate, LocalDate> = when (this) {
+        THIS_MONTH -> today.withDayOfMonth(1) to today
+        LAST_MONTH -> today.minusMonths(1).withDayOfMonth(1) to today.withDayOfMonth(1).minusDays(1)
+        THIS_YEAR -> today.withDayOfYear(1) to today
+    }
+}
+
+/** How much cheaper the rules ran than the average price, in the chosen period. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SavingsCard(savings: Savings) {
+fun SavingsCard(savings: Savings, period: SavingsPeriod, onPeriod: (SavingsPeriod) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     val cheaper = savings.savingRatio >= 0
     Card(
@@ -69,11 +86,23 @@ fun SavingsCard(savings: Savings) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                stringResource(R.string.devices_savings_this_month),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSecondaryContainer
-            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SavingsPeriod.entries.forEach { option ->
+                    FilterChip(
+                        selected = option == period,
+                        onClick = { onPeriod(option) },
+                        label = { Text(stringResource(option.label)) }
+                    )
+                }
+            }
+            if (savings.hoursOn == 0) {
+                Text(
+                    stringResource(R.string.devices_savings_nothing),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+                return@Column
+            }
             val headline = savings.savedEur?.let {
                 if (it >= 0) stringResource(R.string.devices_savings_saved, euros(it))
                 else stringResource(R.string.devices_savings_overpaid, euros(-it))

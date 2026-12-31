@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="help_title">Ayuda</string>
+    <string name="help_subtitle">Cómo funciona la app</string>
+    <string name="help_q1">¿Cómo empiezo?</string>
+    <string name="help_a1">1. En Dispositivos, añade una integración (Meross, Shelly o Home Assistant) para traer tus enchufes.\n2. Toca un enchufe e indica cuántos vatios gasta su aparato, salvo que el enchufe lo mida.\n3. En Reglas, crea una regla: qué enchufe, cuántas horas necesita y entre qué horas puede funcionar.\nA partir de ahí la app lo enciende sola en las horas más baratas.</string>
+    <string name="help_q2">¿Cómo elige las horas una regla?</string>
+    <string name="help_a2">Cada tarde, hacia las 20:30, se publican los precios de mañana. Con ellos la app elige, dentro de la franja que hayas puesto, las horas más baratas que necesita tu aparato. Hasta que salen los precios, mañana aún no tiene horas: es normal.</string>
+    <string name="help_q3">¿Y si enciendo o apago un enchufe a mano?</string>
+    <string name="help_a3">Puedes hacerlo, desde la app o desde el propio enchufe. Un enchufe sin reglas no se toca nunca. Un enchufe con reglas vuelve a su plan en la siguiente hora en punto: encendido si esa hora está programada, apagado si no.</string>
+    <string name="help_q4">¿Funciona con el móvil apagado?</string>
+    <string name="help_a4">Sí. Las reglas se ejecutan en el servidor de PVPC Cheap, no en tu móvil. El móvil solo hace falta para cambiar cosas, recibir los avisos y, si usas «Alguien en casa», para decir si estás.</string>
+    <string name="help_q5">¿Los precios son lo que pago de verdad?</string>
+    <string name="help_a5">Sí: son el precio de cada kWh con peajes, cargos e impuestos incluidos, para la zona y la tarifa de tu casa. La parte fija de la factura va aparte. «Cómo funciona la factura», en Precios, lo explica con las cifras de hoy.</string>
+    <string name="help_q6">¿Por qué no se ha encendido un enchufe?</string>
+    <string name="help_a6">Lo más habitual es que el enchufe haya perdido el wifi o que falle la nube del fabricante. La app lo reintenta un rato y, si no puede, te envía un aviso. En Horario ves qué pasó en cada hora. Comprueba también que la regla no esté en pausa porque no hay nadie en casa.</string>
+    <string name="help_q7">¿Cómo se calcula el ahorro?</string>
+    <string name="help_a7">Compara lo que has pagado en las horas que eligieron las reglas con lo que habría costado el mismo consumo al precio medio de cada día. Usa lo que mide el enchufe o, si no mide, los vatios que hayas indicado.</string>
+</resources>

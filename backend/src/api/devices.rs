@@ -30,6 +30,10 @@ pub struct DeviceResponse {
     pub power_watts: Option<i32>,
     /// The plug reports its power, so the savings use what it measures
     pub measures_power: bool,
+    /// Whether the plug answered just now: false when it (or its cloud) did
+    /// not, and `is_on` is then the last known state. Absent when not asked.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reachable: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -146,6 +150,7 @@ pub async fn list_devices(
                                 is_on: device.is_on,
                                 power_watts: device.power_watts,
                                 measures_power: device.measures_power == Some(true),
+                                reachable: Some(false),
                             });
                         }
                     }
@@ -159,7 +164,7 @@ pub async fn list_devices(
                     continue;
                 }
 
-                let is_on = match provider
+                let (is_on, reachable) = match provider
                     .get_device_state(&session, &device.external_id)
                     .await
                 {
@@ -168,7 +173,7 @@ pub async fn list_devices(
                         let _ = diesel::update(devices::table.filter(devices::id.eq(device.id)))
                             .set(devices::is_on.eq(state.is_on))
                             .execute(&mut conn);
-                        state.is_on
+                        (state.is_on, true)
                     }
                     Err(e) => {
                         log::warn!(
@@ -176,7 +181,7 @@ pub async fn list_devices(
                             device.id,
                             e
                         );
-                        device.is_on // Fall back to cached state
+                        (device.is_on, false) // Fall back to cached state
                     }
                 };
 
@@ -191,6 +196,7 @@ pub async fn list_devices(
                     is_on,
                     power_watts: device.power_watts,
                     measures_power: device.measures_power == Some(true),
+                    reachable: Some(reachable),
                 });
             }
         }
@@ -212,6 +218,7 @@ pub async fn list_devices(
             is_on: device.is_on, // Use cached state from database
             power_watts: device.power_watts,
             measures_power: device.measures_power == Some(true),
+            reachable: None,
         })
         .collect();
 
@@ -316,7 +323,11 @@ pub async fn sync_devices(
     let mut synced_count = 0;
     let mut new_count = 0;
 
-    for device in discovered {
+    for mut device in discovered {
+        // The name comes from the plug's cloud: kept to a sensible length
+        if device.name.chars().count() > 100 {
+            device.name = device.name.chars().take(100).collect();
+        }
         // Check if device already exists
         let existing: Option<Device> = devices::table
             .filter(devices::integration_id.eq(integration.id))

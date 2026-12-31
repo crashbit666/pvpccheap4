@@ -158,4 +158,7 @@
     <string name="account_menu_alerts_on">On</string>
     <string name="account_menu_alerts_off">Off</string>
     <string name="account_menu_legal">Privacy and terms</string>
+    <string name="account_session_expired_title">Session expired</string>
+    <string name="account_session_expired_text">Log in again in PVPC Cheap. Until you do, the app can\'t warn you about plugs that fail or tell the server whether someone is home.</string>
+    <string name="account_error_too_many">Too many attempts. Wait a few minutes and try again.</string>
 </resources>

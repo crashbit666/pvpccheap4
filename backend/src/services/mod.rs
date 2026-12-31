@@ -10,6 +10,7 @@ pub mod premium;
 pub mod presence;
 pub mod price_fetcher;
 pub mod provider_health;
+pub mod rate_limit;
 pub mod rule_assistant;
 pub mod schedule_computation;
 pub mod tariff;

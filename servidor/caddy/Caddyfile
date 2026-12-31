@@ -35,5 +35,15 @@ http://{$DOMAIN} {
 
 	log {
 		output file /data/access.log
+		# Els enllaços de verificar el correu i de restablir la contrasenya, i
+		# l'avís de Google Play, porten un secret a l'URL: no es desa al registre
+		format filter {
+			wrap json
+			fields {
+				request>uri query {
+					replace token REDACTED
+				}
+			}
+		}
 	}
 }

@@ -158,4 +158,7 @@
     <string name="account_menu_alerts_on">Activados</string>
     <string name="account_menu_alerts_off">Desactivados</string>
     <string name="account_menu_legal">Privacidad y condiciones</string>
+    <string name="account_session_expired_title">Sesión caducada</string>
+    <string name="account_session_expired_text">Vuelve a iniciar sesión en PVPC Cheap. Hasta entonces la app no puede avisarte de enchufes que fallan ni decir al servidor si hay alguien en casa.</string>
+    <string name="account_error_too_many">Demasiados intentos. Espera unos minutos y vuelve a probar.</string>
 </resources>

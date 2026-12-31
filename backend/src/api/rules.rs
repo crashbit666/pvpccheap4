@@ -21,6 +21,11 @@ use std::sync::Arc;
 
 /// Check the config keys the schedule computation reads, so a typo is rejected
 /// instead of being silently replaced by a default (e.g. the whole day).
+/// A rule's name is shown in lists and notifications: some text, not a novel
+fn valid_name(name: &str) -> bool {
+    (1..=80).contains(&name.trim().chars().count())
+}
+
 fn validate_rule_config(rule_type: &str, config: &JsonValue) -> Result<(), String> {
     if !config.is_object() {
         return Err("config must be a JSON object".to_string());
@@ -408,6 +413,9 @@ pub async fn create_rule(
     if let Err(e) = validate_rule_config(&body.rule_type, &body.config) {
         return HttpResponse::BadRequest().body(e);
     }
+    if !valid_name(&body.name) {
+        return HttpResponse::BadRequest().body("The name must have between 1 and 80 characters");
+    }
 
     // The device has to be in this home
     let device_in_home = devices::table
@@ -625,6 +633,10 @@ pub async fn update_rule(
         Ok(t) => t,
         Err(_) => return HttpResponse::NotFound().body("Rule not found"),
     };
+
+    if body.name.as_deref().is_some_and(|name| !valid_name(name)) {
+        return HttpResponse::BadRequest().body("The name must have between 1 and 80 characters");
+    }
 
     // Validate rule_type if provided
     if let Some(ref rule_type) = body.rule_type {

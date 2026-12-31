@@ -89,7 +89,7 @@ fn system_prompt(devices: &[DeviceInfo], now: &str, lang: Lang) -> String {
 Rule types (rule_type), all repeated every day:
 - "cheapest_hours": on during the N cheapest hours. config.cheapest_hours = N (1-24). Optional config.windows limits the hours it may pick: a list of {{"start": "HH:00", "end": "HH:00"}}; the end is not included and a window may cross midnight ("22:00"-"07:00"). With several windows, config.distribution is "total" (N hours across all windows) or "per_window" (each window gets its own "hours").
 - Ready by a time ("charged before 8", "the dishwasher done before I wake up"): a "cheapest_hours" rule with config.goal = "deadline", exactly one window from when it may start to when it must be ready, and config.cheapest_hours = hours it needs. If the start is not said, use "00:00" or the evening before when it makes sense (e.g. "22:00").
-- "price_threshold": on every hour the price is at or below config.price_threshold, in €/kWh (usual prices go from 0.02 to 0.30; "cheap" without a number is about 0.10).
+- "price_threshold": on every hour the price is at or below config.price_threshold, in €/kWh (prices include tolls, charges and taxes: usual ones go from 0.08 to 0.40; "cheap" without a number is about 0.13).
 - "time_schedule": on during fixed config.windows, whatever the price.
 config.once = true makes it a one-off: it applies to the next window only and then disables itself. Use it when the user says so ("only tonight", "just tomorrow", "this time"); otherwise the rule repeats every day.
 config.stop_when_done = true switches the plug off when the appliance finishes (its power drops); only for devices with measures_power true, and never for heaters or anything with a thermostat. Use it when the user says so ("turn it off when it is charged").
@@ -188,7 +188,7 @@ pub async fn draft_rule(
     let model = std::env::var("ANTHROPIC_MODEL").unwrap_or_else(|_| DEFAULT_MODEL.to_string());
     let now = now.format("%A %d/%m/%Y %H:%M").to_string();
 
-    let response = reqwest::Client::new()
+    let response = crate::http::slow_client()
         .post(API_URL)
         .timeout(Duration::from_secs(30))
         .header("x-api-key", key)

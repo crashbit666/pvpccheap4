@@ -183,7 +183,7 @@ private fun percent(rate: Double): String {
     return "$text %"
 }
 
-private fun hourRange(hour: Int) = "%02d:00 – %02d:00".format(hour, hour + 1)
+private fun hourRange(hour: Int) = "%02d:00 – %02d:00".format(hour, (hour + 1) % 24)
 
 /** Hours of a period joined in ranges: [10, 11, 12, 13, 18] → "10–14 h, 18–19 h" */
 fun hourRanges(hours: List<Int>): String {

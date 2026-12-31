@@ -60,6 +60,7 @@ enum class AccountSection(@param:StringRes val title: Int, @param:DrawableRes va
     PLAN(R.string.account_menu_plan, R.drawable.ic_star),
     SECURITY(R.string.account_menu_security, R.drawable.ic_lock),
     ALERTS(R.string.account_menu_alerts, R.drawable.ic_notifications),
+    HELP(R.string.help_title, R.drawable.ic_help),
     LEGAL(R.string.account_menu_legal, R.drawable.ic_info);
 
     /** About the home chosen in the title, not about the user */
@@ -159,6 +160,8 @@ fun AccountMenuScreen(
                     stringResource(if (notificationsAllowed) R.string.account_menu_alerts_on else R.string.account_menu_alerts_off),
                     onOpen
                 )
+                HorizontalDivider()
+                MenuRow(AccountSection.HELP, stringResource(R.string.help_subtitle), onOpen)
                 HorizontalDivider()
                 MenuRow(AccountSection.LEGAL, null, onOpen)
                 HorizontalDivider()

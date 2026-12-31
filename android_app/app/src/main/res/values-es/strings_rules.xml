@@ -140,4 +140,8 @@
     <string name="rules_away_now_info">Se apaga cuando el último móvil sale de casa. Va bien para estufas.</string>
     <string name="rules_away_hours_info">Las primeras %1$d h sin nadie en casa funciona como siempre; después queda en pausa hasta que vuelva alguien. Va bien para la caldera: solo se para cuando estáis de vacaciones.</string>
     <string name="rules_card_away_hours">en pausa si hace %1$d h que no hay nadie</string>
+    <string name="rules_card_running">Encendido ahora, hasta las %1$s</string>
+    <string name="rules_card_next_today">Próxima: hoy %1$s–%2$s</string>
+    <string name="rules_card_next_tomorrow">Próxima: mañana %1$s–%2$s</string>
+    <string name="rules_card_next_none">Sin horas programadas por ahora</string>
 </resources>

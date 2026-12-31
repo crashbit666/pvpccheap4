@@ -118,6 +118,11 @@ impl MerossMqttClient {
             .get("mqtt_domain")
             .and_then(|v| v.as_str())
             .unwrap_or("mqtt-eu-5.meross.com");
+        if !super::meross::is_meross_host(mqtt_domain) {
+            return Err(ProviderError::ConnectionError(
+                "The MQTT broker is not a Meross host".to_string(),
+            ));
+        }
 
         Ok(Self::new(
             user_id.to_string(),

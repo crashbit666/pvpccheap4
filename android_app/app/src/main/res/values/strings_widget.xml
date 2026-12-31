@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Electricity price</string>
+    <string name="widget_description">The price of electricity now and the next cheap hours</string>
+    <string name="widget_now">Now · %1$s</string>
+    <string name="widget_cheap_now">Cheap now, until %1$s</string>
+    <string name="widget_next_cheap">Next cheap hours: %1$s</string>
+    <string name="widget_no_cheap">No cheap hours left today</string>
+    <string name="widget_login">Open the app to log in</string>
+    <string name="widget_no_prices">Prices not available</string>
+</resources>

@@ -140,4 +140,8 @@
     <string name="rules_away_now_info">S\'apaga quan l\'últim mòbil surt de casa. Va bé per a estufes.</string>
     <string name="rules_away_hours_info">Les primeres %1$d h sense ningú a casa funciona com sempre; després queda en pausa fins que torni algú. Va bé per a la caldera: només s\'atura quan sou de vacances.</string>
     <string name="rules_card_away_hours">en pausa si fa %1$d h que no hi ha ningú</string>
+    <string name="rules_card_running">Encès ara, fins a les %1$s</string>
+    <string name="rules_card_next_today">Pròxima: avui %1$s–%2$s</string>
+    <string name="rules_card_next_tomorrow">Pròxima: demà %1$s–%2$s</string>
+    <string name="rules_card_next_none">Sense hores programades ara mateix</string>
 </resources>

@@ -64,6 +64,36 @@ struct MerossDeviceData {
 /// hourly rules keep it open; the power readings use it every 5 minutes.
 const IDLE_CONNECTION: Duration = Duration::from_secs(70 * 60);
 
+/// Meross answers in a second or two; a hung request must not hold a worker
+const HTTP_TIMEOUT: Duration = Duration::from_secs(20);
+
+/// The client for the Meross cloud: with a time limit, and without following
+/// redirects, so a request can only ever reach the host it was sent to.
+fn http_client() -> Client {
+    Client::builder()
+        .timeout(HTTP_TIMEOUT)
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .unwrap_or_default()
+}
+
+/// Whether `host` (with an optional port) is a machine of the Meross cloud.
+/// The MQTT broker comes in the login answer and is stored: it is checked
+/// before every connection, so stored data can never aim the server elsewhere.
+pub(crate) fn is_meross_host(host: &str) -> bool {
+    let name = host.split(':').next().unwrap_or_default();
+    let port_ok = match host.split_once(':') {
+        Some((_, port)) => port.parse::<u16>().is_ok(),
+        None => true,
+    };
+    port_ok
+        && name.ends_with(".meross.com")
+        && name.len() > ".meross.com".len()
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.')
+}
+
 pub struct MerossProvider {
     client: Client,
     /// One open MQTT connection per account, instead of one per command
@@ -79,7 +109,7 @@ impl Default for MerossProvider {
 impl MerossProvider {
     pub fn new() -> Self {
         Self {
-            client: Client::new(),
+            client: http_client(),
             connections: Mutex::new(HashMap::new()),
         }
     }
@@ -306,15 +336,10 @@ impl MerossProvider {
             .await
             .map_err(|e| ProviderError::Unknown(format!("Failed to read response: {}", e)))?;
 
-        debug!("Meross devList response: {}", response_text);
-
+        // The body can hold anything the far end sent: never log it nor return it
         let meross_response: MerossResponse<Vec<MerossDeviceData>> =
-            serde_json::from_str(&response_text).map_err(|e| {
-                ProviderError::Unknown(format!(
-                    "Failed to parse response: {}. Body: {}",
-                    e, response_text
-                ))
-            })?;
+            serde_json::from_str(&response_text)
+                .map_err(|e| ProviderError::Unknown(format!("Failed to parse response: {}", e)))?;
 
         if meross_response.api_status != 0 {
             let error_msg = meross_response
@@ -329,11 +354,13 @@ impl MerossProvider {
         Ok(meross_response.data.unwrap_or_default())
     }
 
-    /// Extract API base URL from credentials
+    /// The regional endpoint the account logged in at. Only the known Meross
+    /// endpoints are ever used, whatever the stored credentials say.
     fn get_api_url(credentials: &Value) -> String {
-        credentials
-            .get("api_base_url")
-            .and_then(|v| v.as_str())
+        let stored = credentials.get("api_base_url").and_then(|v| v.as_str());
+        [MEROSS_API_EU, MEROSS_API_US, MEROSS_API_AP]
+            .into_iter()
+            .find(|endpoint| stored == Some(*endpoint))
             .unwrap_or(MEROSS_API_EU)
             .to_string()
     }
@@ -349,7 +376,7 @@ impl MerossProvider {
             .and_then(|v| v.as_str())
             .ok_or(ProviderError::InvalidCredentials)?;
 
-        info!("Meross login attempt for: {}", email);
+        info!("Meross login attempt");
 
         // Try each regional endpoint until one works
         let endpoints = [MEROSS_API_EU, MEROSS_API_US, MEROSS_API_AP];
@@ -421,6 +448,19 @@ impl SmartHomeProvider for MerossProvider {
 
     fn display_name(&self) -> &'static str {
         "Meross Smart Home"
+    }
+
+    /// Only the email and the password come from the user: the session (token,
+    /// key, endpoint, MQTT broker) is what Meross answers at login, never
+    /// something a client can hand in.
+    fn user_credentials(&self, credentials: &Value) -> Value {
+        let mut own = serde_json::Map::new();
+        for field in ["email", "password"] {
+            if let Some(value) = credentials.get(field).filter(|v| v.is_string()) {
+                own.insert(field.to_string(), value.clone());
+            }
+        }
+        Value::Object(own)
     }
 
     async fn login(&self, credentials: &Value) -> Result<Value, ProviderError> {
@@ -722,12 +762,55 @@ mod tests {
     }
 
     #[test]
-    fn test_get_api_url_custom() {
-        let credentials = serde_json::json!({
-            "api_base_url": "https://custom.meross.com"
+    fn test_get_api_url_only_known_endpoints() {
+        let stored =
+            |url: &str| MerossProvider::get_api_url(&serde_json::json!({ "api_base_url": url }));
+        assert_eq!(stored(MEROSS_API_US), MEROSS_API_US);
+        assert_eq!(stored(MEROSS_API_AP), MEROSS_API_AP);
+        // Anything else, wherever it came from, is not followed
+        assert_eq!(stored("https://custom.meross.com"), MEROSS_API_EU);
+        assert_eq!(stored("http://169.254.169.254"), MEROSS_API_EU);
+        assert_eq!(stored("http://pvp-db:5432"), MEROSS_API_EU);
+    }
+
+    #[test]
+    fn test_user_credentials_keep_only_what_the_user_types() {
+        let provider = MerossProvider::new();
+        let sent = serde_json::json!({
+            "email": "a@b.cat",
+            "password": "secret",
+            "token": "t",
+            "key": "k",
+            "user_id": "1",
+            "api_base_url": "http://127.0.0.1:8080",
+            "mqtt_domain": "127.0.0.1:5432"
         });
-        let url = MerossProvider::get_api_url(&credentials);
-        assert_eq!(url, "https://custom.meross.com");
+        assert_eq!(
+            provider.user_credentials(&sent),
+            serde_json::json!({ "email": "a@b.cat", "password": "secret" })
+        );
+        assert_eq!(
+            provider.user_credentials(&serde_json::json!(null)),
+            serde_json::json!({})
+        );
+    }
+
+    #[test]
+    fn test_is_meross_host() {
+        assert!(is_meross_host("mqtt-eu-5.meross.com"));
+        assert!(is_meross_host("mqtt-us.meross.com:2001"));
+        for bad in [
+            "127.0.0.1",
+            "pvp-db:5432",
+            "meross.com.evil.test",
+            "evil.test/.meross.com",
+            "a@b.meross.com",
+            ".meross.com",
+            "mqtt.meross.com:notaport",
+            "",
+        ] {
+            assert!(!is_meross_host(bad), "{bad}");
+        }
     }
 
     #[actix_rt::test]
@@ -867,7 +950,8 @@ mod tests {
 
         let result = provider.get_device_state(&credentials, "device_123").await;
 
-        // An unreachable broker is an error, not "off": callers keep the cached state
+        // A broker that is not Meross's is never contacted, and an unknown
+        // state is an error, not "off": callers keep the cached state
         assert!(matches!(result, Err(ProviderError::ConnectionError(_))));
     }
 

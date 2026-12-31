@@ -30,4 +30,8 @@
     <string name="main_error_prices_tomorrow">Couldn\'t load tomorrow\'s prices</string>
     <string name="main_error_cheapest_hours">Couldn\'t load the cheapest hours</string>
     <string name="main_status_away">Nobody home</string>
+    <string name="main_cheap_title">Tomorrow\'s cheap hours</string>
+    <string name="main_cheap_text">Tomorrow the cheapest hours are %1$s. From %2$s.</string>
+    <string name="main_cheap_channel_name">Tomorrow\'s prices</string>
+    <string name="main_cheap_channel_description">Each evening, when tomorrow\'s cheapest hours are</string>
 </resources>

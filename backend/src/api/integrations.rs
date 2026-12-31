@@ -23,8 +23,9 @@ pub async fn add_integration(
     claims: Claims, // JWT Protected
     item: web::Json<AddIntegrationRequest>,
 ) -> impl Responder {
-    let mut conn = pool.get().expect("Couldn't get db connection");
-    let user_id = claims.sub.parse::<i32>().unwrap();
+    let Ok(user_id) = claims.sub.parse::<i32>() else {
+        return HttpResponse::Unauthorized().body("Invalid Token");
+    };
 
     // Get the provider and authenticate
     let registry = ProviderRegistry::new();
@@ -35,8 +36,11 @@ pub async fn add_integration(
         }
     };
 
+    // Only what a user types is taken from the request: never a ready-made session
+    let user_credentials = provider.user_credentials(&item.credentials);
+
     // Perform login to get session credentials
-    let session_credentials = match provider.login(&item.credentials).await {
+    let session_credentials = match provider.login(&user_credentials).await {
         Ok(creds) => creds,
         // Unreachable provider (or Home Assistant URL) vs wrong credentials
         Err(e @ (ProviderError::ConnectionError(_) | ProviderError::Timeout)) => {
@@ -52,7 +56,7 @@ pub async fn add_integration(
     let mut final_credentials = session_credentials.clone();
     if let (Some(obj), Some(orig)) = (
         final_credentials.as_object_mut(),
-        item.credentials.as_object(),
+        user_credentials.as_object(),
     ) {
         // Copy email and password from original request if not present
         if !obj.contains_key("email")
@@ -71,6 +75,11 @@ pub async fn add_integration(
         "Integration login successful for provider: {}",
         item.provider
     );
+
+    // Taken only now: no database connection is held while the provider answers
+    let Ok(mut conn) = pool.get() else {
+        return HttpResponse::ServiceUnavailable().body("Try again in a moment");
+    };
 
     // Adding the same provider again (e.g. after changing its password)
     // updates the existing integration, so its devices and rules are kept
@@ -107,8 +116,12 @@ pub async fn add_integration(
 
 #[get("")]
 pub async fn list_integrations(pool: web::Data<DbPool>, claims: Claims) -> impl Responder {
-    let mut conn = pool.get().expect("Couldn't get db connection");
-    let user_id = claims.sub.parse::<i32>().unwrap();
+    let Ok(user_id) = claims.sub.parse::<i32>() else {
+        return HttpResponse::Unauthorized().body("Invalid Token");
+    };
+    let Ok(mut conn) = pool.get() else {
+        return HttpResponse::ServiceUnavailable().body("Try again in a moment");
+    };
 
     let results = user_integrations::table
         .filter(user_integrations::user_id.eq(user_id))

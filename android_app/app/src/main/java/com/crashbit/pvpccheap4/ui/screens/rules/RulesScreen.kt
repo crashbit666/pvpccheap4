@@ -3,6 +3,8 @@ package com.crashbit.pvpccheap4.ui.screens.rules
 import com.crashbit.pvpccheap4.ui.screens.homes.HomeTitle
 import com.crashbit.pvpccheap4.ui.formatPrice
 import com.crashbit.pvpccheap4.R
+import com.crashbit.pvpccheap4.ui.theme.statusColors
+import com.crashbit.pvpccheap4.ui.LoadErrorMessage
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
@@ -95,6 +97,8 @@ fun RulesScreen(
                 CircularProgressIndicator(
                     modifier = Modifier.align(Alignment.Center)
                 )
+            } else if (uiState.rules.isEmpty() && uiState.error != null) {
+                LoadErrorMessage(onRetry = viewModel::refresh, detail = uiState.error)
             } else if (uiState.rules.isEmpty()) {
                 EmptyRulesMessage(
                     modifier = Modifier.align(Alignment.Center)
@@ -107,6 +111,8 @@ fun RulesScreen(
                     items(uiState.rules) { rule ->
                         RuleCard(
                             rule = rule,
+                            nextRun = rule.id?.let(uiState.nextRuns::get),
+                            scheduleKnown = uiState.scheduleKnown,
                             onClick = { rule.id?.let(onEditRule) },
                             onToggle = { viewModel.toggleRule(rule) },
                             onDelete = { viewModel.deleteRule(rule) }
@@ -115,7 +121,7 @@ fun RulesScreen(
                 }
             }
 
-            uiState.error?.let { error ->
+            uiState.error?.takeIf { uiState.rules.isNotEmpty() }?.let { error ->
                 Text(
                     text = error,
                     color = MaterialTheme.colorScheme.error,
@@ -131,6 +137,8 @@ fun RulesScreen(
 @Composable
 fun RuleCard(
     rule: Rule,
+    nextRun: NextRun?,
+    scheduleKnown: Boolean,
     onClick: () -> Unit,
     onToggle: () -> Unit,
     onDelete: () -> Unit
@@ -198,7 +206,7 @@ fun RuleCard(
                     Text(
                         text = summary,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF4CAF50)
+                        color = MaterialTheme.statusColors.good
                     )
                 }
                 if (rule.isEnabled && rule.paused) {
@@ -206,6 +214,24 @@ fun RuleCard(
                         text = stringResource(R.string.rules_card_paused),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.tertiary
+                    )
+                } else if (rule.isEnabled && scheduleKnown) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = when {
+                            nextRun == null -> stringResource(R.string.rules_card_next_none)
+                            nextRun.running -> stringResource(R.string.rules_card_running, hourLabel(nextRun.to))
+                            nextRun.dayOffset == 0 -> stringResource(
+                                R.string.rules_card_next_today, hourLabel(nextRun.from), hourLabel(nextRun.to)
+                            )
+                            else -> stringResource(
+                                R.string.rules_card_next_tomorrow, hourLabel(nextRun.from), hourLabel(nextRun.to)
+                            )
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = if (nextRun?.running == true) MaterialTheme.statusColors.good
+                        else MaterialTheme.colorScheme.onSurface
                     )
                 }
             }
@@ -224,7 +250,7 @@ fun RuleCard(
                 checked = rule.isEnabled,
                 onCheckedChange = { onToggle() },
                 colors = SwitchDefaults.colors(
-                    checkedTrackColor = Color(0xFF4CAF50),
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
                     checkedThumbColor = Color.White
                 )
             )
@@ -303,3 +329,5 @@ private fun getRuleTypeDescription(rule: Rule): String {
         else -> ruleType
     }
 }
+
+private fun hourLabel(hour: Int) = "%02d:00".format(hour)

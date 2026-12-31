@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import javax.inject.Inject
 
 data class DevicesUiState(
@@ -41,6 +42,7 @@ data class DevicesUiState(
     val providerIssues: List<ProviderStatus> = emptyList(),
     /** This month's savings; null until loaded or if nothing ran yet */
     val savings: Savings? = null,
+    val savingsPeriod: SavingsPeriod = SavingsPeriod.THIS_MONTH,
     val syncMessage: String? = null
 )
 
@@ -300,9 +302,33 @@ class DevicesViewModel @Inject constructor(
         }
     }
 
+    /** The user picked a period: from then on the card stays, even with nothing in it */
+    private var savingsPeriodChosen = false
+
+    fun setSavingsPeriod(period: SavingsPeriod) {
+        savingsPeriodChosen = true
+        _uiState.value = _uiState.value.copy(savingsPeriod = period)
+        viewModelScope.launch { loadSavings() }
+    }
+
+    private suspend fun fetchSavings(period: SavingsPeriod): Savings? {
+        val (from, to) = period.range(LocalDate.now())
+        return (deviceRepository.getSavings(from.toString(), to.toString()) as? Result.Success)?.data
+    }
+
     private suspend fun loadSavings() {
-        (deviceRepository.getSavings() as? Result.Success)?.let {
-            _uiState.value = _uiState.value.copy(savings = it.data.takeIf { s -> s.hoursOn > 0 })
+        val period = _uiState.value.savingsPeriod
+        val savings = fetchSavings(period) ?: return
+        if (savings.hoursOn > 0 || savingsPeriodChosen) {
+            _uiState.value = _uiState.value.copy(savings = savings)
+            return
+        }
+        // The first days of a month have nothing yet: show the month that just ended
+        val previous = if (period == SavingsPeriod.THIS_MONTH) fetchSavings(SavingsPeriod.LAST_MONTH) else null
+        _uiState.value = if (previous != null && previous.hoursOn > 0) {
+            _uiState.value.copy(savings = previous, savingsPeriod = SavingsPeriod.LAST_MONTH)
+        } else {
+            _uiState.value.copy(savings = null)
         }
     }
 

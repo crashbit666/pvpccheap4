@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="help_title">Ajuda</string>
+    <string name="help_subtitle">Com funciona l\'app</string>
+    <string name="help_q1">Com començo?</string>
+    <string name="help_a1">1. A Dispositius, afegeix una integració (Meross, Shelly o Home Assistant) per portar els teus endolls.\n2. Toca un endoll i indica quants watts gasta el seu aparell, tret que l\'endoll ho mesuri.\n3. A Regles, crea una regla: quin endoll, quantes hores necessita i entre quines hores pot funcionar.\nA partir d\'aquí l\'app l\'encén sola a les hores més barates.</string>
+    <string name="help_q2">Com tria les hores una regla?</string>
+    <string name="help_a2">Cada vespre, cap a les 20:30, es publiquen els preus de demà. Amb ells l\'app tria, dins la franja que hagis posat, les hores més barates que necessita el teu aparell. Fins que surten els preus, demà encara no té hores: és normal.</string>
+    <string name="help_q3">I si encenc o apago un endoll a mà?</string>
+    <string name="help_a3">Ho pots fer, des de l\'app o des del mateix endoll. Un endoll sense regles no es toca mai. Un endoll amb regles torna al seu pla a la següent hora en punt: encès si aquella hora està programada, apagat si no.</string>
+    <string name="help_q4">Funciona amb el mòbil apagat?</string>
+    <string name="help_a4">Sí. Les regles s\'executen al servidor de PVPC Cheap, no al teu mòbil. El mòbil només cal per canviar coses, rebre els avisos i, si fas servir «Algú a casa», per dir si hi ets.</string>
+    <string name="help_q5">Els preus són el que pago de veritat?</string>
+    <string name="help_a5">Sí: són el preu de cada kWh amb peatges, càrrecs i impostos inclosos, per a la zona i la tarifa de casa teva. La part fixa de la factura va a part. «Com funciona la factura», a Preus, ho explica amb les xifres d\'avui.</string>
+    <string name="help_q6">Per què no s\'ha encès un endoll?</string>
+    <string name="help_a6">El més habitual és que l\'endoll hagi perdut el wifi o que falli el núvol del fabricant. L\'app ho reintenta una estona i, si no pot, t\'envia un avís. A Horari veus què va passar a cada hora. Comprova també que la regla no estigui en pausa perquè no hi ha ningú a casa.</string>
+    <string name="help_q7">Com es calcula l\'estalvi?</string>
+    <string name="help_a7">Compara el que has pagat a les hores que van triar les regles amb el que hauria costat el mateix consum al preu mitjà de cada dia. Fa servir el que mesura l\'endoll o, si no mesura, els watts que hagis indicat.</string>
+</resources>

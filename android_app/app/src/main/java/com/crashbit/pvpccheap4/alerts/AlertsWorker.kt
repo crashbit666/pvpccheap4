@@ -23,6 +23,11 @@ import com.crashbit.pvpccheap4.data.local.TokenManager
 import com.crashbit.pvpccheap4.data.model.Alert
 import com.crashbit.pvpccheap4.data.repository.DeviceRepository
 import com.crashbit.pvpccheap4.data.repository.HomeRepository
+import com.crashbit.pvpccheap4.data.repository.PriceRepository
+import com.crashbit.pvpccheap4.ui.formatPrice
+import com.crashbit.pvpccheap4.widget.PriceWidget
+import androidx.glance.appwidget.updateAll
+import java.time.LocalDateTime
 import com.crashbit.pvpccheap4.data.repository.Result as DataResult
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -60,12 +65,29 @@ class AlertsWorker(
         fun deviceRepository(): DeviceRepository
         fun homeRepository(): HomeRepository
         fun tokenManager(): TokenManager
+        fun priceRepository(): PriceRepository
     }
 
     override suspend fun doWork(): Result {
         val deps = EntryPointAccessors.fromApplication(applicationContext, Dependencies::class.java)
         val tokenManager = deps.tokenManager()
-        if (tokenManager.getTokenSync() == null) return Result.success()
+        // The widget shows the price of the hour: this keeps it moving
+        runCatching { PriceWidget().updateAll(applicationContext) }
+        if (tokenManager.getTokenSync() == null) {
+            // Without a session nothing is watched any more: say it, once
+            if (canNotify(applicationContext) && tokenManager.takeExpiryNotice()) {
+                ensureChannel(applicationContext)
+                notify(
+                    applicationContext,
+                    SESSION_NOTIFICATION,
+                    applicationContext.getString(R.string.account_session_expired_title),
+                    applicationContext.getString(R.string.account_session_expired_text)
+                )
+            }
+            return Result.success()
+        }
+
+        announceCheapHours(deps)
 
         // Of every home, not only the one the app is showing
         val homes = when (val result = deps.homeRepository().refresh()) {
@@ -92,9 +114,45 @@ class AlertsWorker(
         return Result.success()
     }
 
+    /**
+     * Once tomorrow's prices are out (in the evening), says when the cheap
+     * hours are, so the user can plan what no rule runs for them.
+     */
+    private suspend fun announceCheapHours(deps: Dependencies) {
+        val now = LocalDateTime.now()
+        if (now.hour < FIRST_ANNOUNCE_HOUR || !canNotify(applicationContext)) return
+        val tomorrow = now.toLocalDate().plusDays(1).toString()
+        val tokenManager = deps.tokenManager()
+        if (tokenManager.cheapHoursDay() == tomorrow) return
+        val prices = (deps.priceRepository().getPricesTomorrow() as? DataResult.Success)?.data
+        if (prices.isNullOrEmpty()) return
+
+        val cheapest = prices.minOf { it.price }
+        createChannel(
+            applicationContext, PRICES_CHANNEL_ID, NotificationManager.IMPORTANCE_DEFAULT,
+            R.string.main_cheap_channel_name, R.string.main_cheap_channel_description
+        )
+        notify(
+            applicationContext,
+            CHEAP_NOTIFICATION,
+            applicationContext.getString(R.string.main_cheap_title),
+            applicationContext.getString(
+                R.string.main_cheap_text, formatRanges(cheapRanges(prices)), formatPrice(cheapest)
+            ),
+            channel = PRICES_CHANNEL_ID,
+            icon = R.drawable.ic_euro
+        )
+        tokenManager.setCheapHoursDay(tomorrow)
+    }
+
     companion object {
+        private const val PRICES_CHANNEL_ID = "daily_prices"
+        private const val CHEAP_NOTIFICATION = Int.MAX_VALUE - 1
+        /** Tomorrow's prices are published in the evening */
+        private const val FIRST_ANNOUNCE_HOUR = 20
         private const val WORK_NAME = "device-alerts"
         private const val CHANNEL_ID = "device_alerts"
+        private const val SESSION_NOTIFICATION = Int.MAX_VALUE
 
         fun schedule(context: Context) {
             val request = PeriodicWorkRequestBuilder<AlertsWorker>(15, TimeUnit.MINUTES)
@@ -114,32 +172,40 @@ class AlertsWorker(
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
                 PackageManager.PERMISSION_GRANTED
 
-        private fun ensureChannel(context: Context) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                context.getString(R.string.devices_alerts_channel_name),
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = context.getString(R.string.devices_alerts_channel_description)
+        private fun ensureChannel(context: Context) = createChannel(
+            context, CHANNEL_ID, NotificationManager.IMPORTANCE_HIGH,
+            R.string.devices_alerts_channel_name, R.string.devices_alerts_channel_description
+        )
+
+        private fun createChannel(context: Context, id: String, importance: Int, name: Int, description: Int) {
+            val channel = NotificationChannel(id, context.getString(name), importance).apply {
+                this.description = context.getString(description)
             }
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
 
         @Suppress("MissingPermission") // checked by canNotify()
-        private fun notify(context: Context, id: Int, title: String, text: String) {
+        private fun notify(
+            context: Context,
+            id: Int,
+            title: String,
+            text: String,
+            channel: String = CHANNEL_ID,
+            icon: Int = R.drawable.ic_warning
+        ) {
             val open = PendingIntent.getActivity(
                 context,
                 0,
                 Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE
             )
-            val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_warning)
+            val notification = NotificationCompat.Builder(context, channel)
+                .setSmallIcon(icon)
                 .setContentTitle(title)
                 .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .setContentIntent(open)
                 .setAutoCancel(true)
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .build()
             NotificationManagerCompat.from(context).notify(id, notification)
         }

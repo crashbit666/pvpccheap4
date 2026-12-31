@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Precio de la luz</string>
+    <string name="widget_description">El precio de la luz ahora y las próximas horas baratas</string>
+    <string name="widget_now">Ahora · %1$s</string>
+    <string name="widget_cheap_now">Barato ahora, hasta las %1$s</string>
+    <string name="widget_next_cheap">Próximas horas baratas: %1$s</string>
+    <string name="widget_no_cheap">Hoy ya no quedan horas baratas</string>
+    <string name="widget_login">Abre la app para iniciar sesión</string>
+    <string name="widget_no_prices">Precios no disponibles</string>
+</resources>

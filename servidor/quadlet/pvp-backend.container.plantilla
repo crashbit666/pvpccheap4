@@ -17,6 +17,14 @@ DropCapability=all
 ReadOnly=true
 PidsLimit=256
 PodmanArgs=--memory=256m --cpus=1.0 --oom-score-adj=400
+# Si deixa de respondre o perd la base de dades tres vegades seguides, es mata
+# i systemd el torna a engegar (Restart=always)
+HealthCmd=backend healthcheck
+HealthInterval=30s
+HealthTimeout=8s
+HealthRetries=3
+HealthStartPeriod=30s
+HealthOnFailure=kill
 
 [Service]
 Restart=always

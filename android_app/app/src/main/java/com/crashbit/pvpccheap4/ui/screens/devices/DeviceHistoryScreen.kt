@@ -258,7 +258,7 @@ private fun HistoryContent(history: DeviceHistory, date: LocalDate) {
                     val from = e.at.substring(11, 16)
                     Text(
                         // A run lasts until the end of the hour of its last command
-                        if (last == null) from else "$from–%02d:00".format(LocalDateTime.parse(last.at).hour + 1),
+                        if (last == null) from else "$from–%02d:00".format((LocalDateTime.parse(last.at).hour + 1) % 24),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.width(104.dp)

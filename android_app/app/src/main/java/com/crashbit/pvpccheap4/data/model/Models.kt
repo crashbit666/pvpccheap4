@@ -339,6 +339,8 @@ data class Device(
     /** The plug reports its power, so the savings use what it measures */
     @SerialName("measures_power")
     val measuresPower: Boolean = false,
+    /** False when the plug did not answer the last time its state was asked; null when not asked */
+    val reachable: Boolean? = null,
     @SerialName("created_at")
     val createdAt: String? = null
 )

@@ -9,6 +9,7 @@
 
 pub mod api;
 pub mod db;
+pub mod http;
 pub mod integrations;
 pub mod lang;
 pub mod models;

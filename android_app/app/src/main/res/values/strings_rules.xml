@@ -140,4 +140,8 @@
     <string name="rules_away_now_info">It turns off as soon as the last phone leaves home. Good for heaters.</string>
     <string name="rules_away_hours_info">For the first %1$d h with nobody at home it runs as usual; then it pauses until somebody comes back. Good for the water heater: it only stops when you are on holiday.</string>
     <string name="rules_card_away_hours">pauses after %1$d h with nobody at home</string>
+    <string name="rules_card_running">On now, until %1$s</string>
+    <string name="rules_card_next_today">Next: today %1$s–%2$s</string>
+    <string name="rules_card_next_tomorrow">Next: tomorrow %1$s–%2$s</string>
+    <string name="rules_card_next_none">No hours scheduled for now</string>
 </resources>

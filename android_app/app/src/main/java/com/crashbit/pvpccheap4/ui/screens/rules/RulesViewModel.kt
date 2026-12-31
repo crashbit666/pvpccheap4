@@ -12,12 +12,18 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 
 data class RulesUiState(
     val isLoading: Boolean = false,
     val error: String? = null,
-    val rules: List<Rule> = emptyList()
+    val rules: List<Rule> = emptyList(),
+    /** By rule id; a rule without an entry has nothing left today (nor tomorrow, once published) */
+    val nextRuns: Map<Int, NextRun> = emptyMap(),
+    /** False until the schedule has answered, so that "nothing left" is not said too early */
+    val scheduleKnown: Boolean = false
 )
 
 @HiltViewModel
@@ -53,6 +59,7 @@ class RulesViewModel @Inject constructor(
                         rules = result.data,
                         isLoading = false
                     )
+                    loadNextRuns(result.data)
                 }
                 is Result.Error -> {
                     _uiState.value = _uiState.value.copy(
@@ -63,6 +70,24 @@ class RulesViewModel @Inject constructor(
                 is Result.Loading -> {}
             }
         }
+    }
+
+    /** When each rule turns its device on next, from today's and tomorrow's schedule */
+    private suspend fun loadNextRuns(rules: List<Rule>) {
+        val now = LocalDateTime.now()
+        val today = deviceRepository.getSchedule(now.toLocalDate().format(DateTimeFormatter.ISO_LOCAL_DATE))
+        if (today !is Result.Success) return
+        val tomorrow = deviceRepository.getSchedule(
+            now.toLocalDate().plusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE)
+        )
+        val tomorrowHours = (tomorrow as? Result.Success)?.data?.scheduledHours.orEmpty()
+        _uiState.value = _uiState.value.copy(
+            scheduleKnown = true,
+            nextRuns = rules.mapNotNull { rule ->
+                val id = rule.id ?: return@mapNotNull null
+                nextRun(id, today.data.scheduledHours, tomorrowHours, now.hour)?.let { id to it }
+            }.toMap()
+        )
     }
 
     fun toggleRule(rule: Rule) {

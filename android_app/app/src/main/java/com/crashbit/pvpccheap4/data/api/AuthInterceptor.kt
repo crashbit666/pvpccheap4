@@ -43,9 +43,9 @@ class AuthInterceptor @Inject constructor(
         }
 
         // Handle 401 Unauthorized - token expired or invalid
-        if (response.code == 401) {
-            // Clear the session so user is redirected to login
-            runBlocking { tokenManager.clearSession() }
+        if (response.code == 401 && token != null) {
+            // Back to the login screen, which says why
+            runBlocking { tokenManager.expireSession() }
         }
 
         return response

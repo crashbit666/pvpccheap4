@@ -20,10 +20,8 @@
     <string name="devices_mode_manual">Manual</string>
     <string name="devices_mode_automatic">Automatic · %1$s</string>
     <string name="devices_measures_power">%1$s · measures consumption</string>
-    <string name="devices_empty_title">No devices set up</string>
-    <string name="devices_empty_text">Add an integration to sync your devices</string>
     <string name="devices_connection_error_title">Can\'t reach the service</string>
-    <string name="devices_connection_error_text">Couldn\'t connect to the PVPCCheap cloud. Check your internet connection.</string>
+    <string name="devices_connection_error_text">Couldn\'t connect to the PVPC Cheap cloud. Check your internet connection.</string>
     <string name="devices_retry">Try again</string>
 
     <!-- Devices view model -->
@@ -129,4 +127,10 @@
     <string name="devices_alerts_channel_description">When a plug couldn\'t be turned on or off</string>
     <string name="devices_provider_down_title">%1$s isn\'t responding</string>
     <string name="devices_provider_down_text">Since %1$s no action with %2$s has worked, for anyone. %2$s has no official API and may have changed it; we\'ve been warned. Meanwhile, if you have Home Assistant, connect the plugs to it (many Meross plugs work with Matter or HomeKit) and add Home Assistant here.</string>
+    <string name="devices_savings_last_month">Last month</string>
+    <string name="devices_savings_this_year">This year</string>
+    <string name="devices_savings_nothing">No rule turned anything on in this period.</string>
+    <string name="devices_welcome_title">Welcome to PVPC Cheap</string>
+    <string name="devices_welcome_text">The app turns your appliances on in the cheapest hours of electricity, by itself. Three steps and it is running:</string>
+    <string name="devices_unreachable">Not answering. Check that it is plugged in and on the Wi-Fi.</string>
 </resources>

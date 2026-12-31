@@ -21,10 +21,8 @@
     <string name="devices_mode_manual">Manual</string>
     <string name="devices_mode_automatic">Automàtic · %1$s</string>
     <string name="devices_measures_power">%1$s · mesura el consum</string>
-    <string name="devices_empty_title">Cap dispositiu configurat</string>
-    <string name="devices_empty_text">Afegeix una integració per sincronitzar els teus dispositius</string>
     <string name="devices_connection_error_title">No hi ha accés al servei</string>
-    <string name="devices_connection_error_text">No s\'ha pogut connectar amb el núvol de PVPCCheap. Comprova la teva connexió a internet.</string>
+    <string name="devices_connection_error_text">No s\'ha pogut connectar amb el núvol de PVPC Cheap. Comprova la teva connexió a internet.</string>
     <string name="devices_retry">Tornar a intentar</string>
 
     <!-- Devices view model -->
@@ -133,4 +131,10 @@
     <string name="devices_alerts_channel_description">Quan un endoll no s\'ha pogut encendre o apagar</string>
     <string name="devices_provider_down_title">%1$s no respon</string>
     <string name="devices_provider_down_text">Des de %1$s no ha funcionat cap acció amb %2$s, per a ningú. %2$s no té una API oficial i potser l\'ha canviada; ja n\'estem avisats. Mentrestant, si tens Home Assistant, connecta-hi els endolls (molts Meross funcionen amb Matter o HomeKit) i afegeix Home Assistant aquí.</string>
+    <string name="devices_savings_last_month">Mes passat</string>
+    <string name="devices_savings_this_year">Aquest any</string>
+    <string name="devices_savings_nothing">Cap regla ha encès res en aquest període.</string>
+    <string name="devices_welcome_title">Et donem la benvinguda a PVPC Cheap</string>
+    <string name="devices_welcome_text">L\'app encén els teus aparells a les hores més barates de la llum, tota sola. Tres passos i ja funciona:</string>
+    <string name="devices_unreachable">No respon. Comprova que estigui endollat i connectat al wifi.</string>
 </resources>

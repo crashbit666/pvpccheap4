@@ -439,8 +439,11 @@ pub async fn list_zones(pool: web::Data<DbPool>) -> impl Responder {
 #[post("/sync")]
 pub async fn sync_prices(
     pool: web::Data<DbPool>,
-    _claims: Claims, // Requires authentication: each call hits the ESIOS API
+    claims: Claims, // Requires authentication: each call hits the ESIOS API
 ) -> impl Responder {
+    if !crate::services::rate_limit::PRICE_SYNC.allow(&claims.sub) {
+        return crate::services::rate_limit::too_many();
+    }
     let service = PriceService::new(pool.get_ref().clone());
 
     // Sync today's prices
@@ -475,9 +478,12 @@ pub async fn sync_prices(
 #[post("/sync/{date}")]
 pub async fn sync_prices_for_date(
     pool: web::Data<DbPool>,
-    _claims: Claims, // Requires authentication: each call hits the ESIOS API
+    claims: Claims, // Requires authentication: each call hits the ESIOS API
     path: web::Path<String>,
 ) -> impl Responder {
+    if !crate::services::rate_limit::PRICE_SYNC.allow(&claims.sub) {
+        return crate::services::rate_limit::too_many();
+    }
     let date_str = path.into_inner();
     let date = match NaiveDate::parse_from_str(&date_str, "%Y-%m-%d") {
         Ok(d) => d,

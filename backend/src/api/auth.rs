@@ -5,6 +5,7 @@ use crate::{
     models::User,
     schema::{automation_rules, devices, homes, user_integrations, users},
     services::auth::{self, Claims},
+    services::rate_limit,
     services::{
         homes::HomeAccess,
         mailer, premium,
@@ -164,6 +165,9 @@ fn reset_email(lang: Lang, username: &str, link: &str) -> (&'static str, String)
 }
 
 pub const MIN_PASSWORD_LEN: usize = 8;
+pub const MAX_USERNAME_LEN: usize = 64;
+/// Hashing is slow on purpose: nobody gets to make it hash a megabyte
+pub const MAX_PASSWORD_BYTES: usize = 1024;
 
 fn password_too_short(password: &str) -> bool {
     password.chars().count() < MIN_PASSWORD_LEN
@@ -177,6 +181,13 @@ pub async fn register(
 ) -> impl Responder {
     if item.username.trim().is_empty() {
         return HttpResponse::BadRequest().body("Username is required");
+    }
+    if item.username.chars().count() > MAX_USERNAME_LEN || item.password.len() > MAX_PASSWORD_BYTES
+    {
+        return HttpResponse::BadRequest().body("Username or password too long");
+    }
+    if !rate_limit::REGISTER.allow(&rate_limit::client_ip(&req)) {
+        return rate_limit::too_many();
     }
     if password_too_short(&item.password) {
         return HttpResponse::BadRequest().body(format!(
@@ -192,7 +203,9 @@ pub async fn register(
     if email.is_some_and(|e| !valid_email(e)) {
         return HttpResponse::BadRequest().body("Invalid email");
     }
-    let mut conn = pool.get().expect("Couldn't get db connection");
+    let Ok(mut conn) = pool.get() else {
+        return HttpResponse::ServiceUnavailable().body("Try again in a moment");
+    };
     if email.is_some_and(|e| email_taken(&mut conn, e, None)) {
         return HttpResponse::Conflict().body("Email already in use");
     }
@@ -231,27 +244,48 @@ pub async fn register(
 }
 
 #[post("/login")]
-pub async fn login(pool: web::Data<DbPool>, item: web::Json<AuthRequest>) -> impl Responder {
-    let mut conn = pool.get().expect("Couldn't get db connection");
-
-    // The username, or a verified email (an unverified one could be anyone's)
+pub async fn login(
+    req: HttpRequest,
+    pool: web::Data<DbPool>,
+    item: web::Json<AuthRequest>,
+) -> impl Responder {
     let login = item.username.trim();
-    let user_result = users::table
-        .filter(users::username.eq(&item.username))
-        .first::<User>(&mut conn)
-        .or_else(|e| {
-            if !valid_email(login) {
-                return Err(e);
-            }
-            users::table
-                .filter(users::email_verified.eq(true))
-                .filter(
-                    diesel::dsl::sql::<diesel::sql_types::Bool>("lower(email) = lower(")
-                        .bind::<diesel::sql_types::Text, _>(login)
-                        .sql(")"),
-                )
-                .first::<User>(&mut conn)
-        });
+    if item.username.chars().count() > MAX_USERNAME_LEN || item.password.len() > MAX_PASSWORD_BYTES
+    {
+        return HttpResponse::Unauthorized().body("Invalid credentials");
+    }
+    // Guessing is limited from one address and against one account
+    if !rate_limit::LOGIN_BY_IP.allow(&rate_limit::client_ip(&req))
+        || !rate_limit::LOGIN_BY_NAME.allow(&login.to_lowercase())
+    {
+        return rate_limit::too_many();
+    }
+    let Ok(mut conn) = pool.get() else {
+        return HttpResponse::ServiceUnavailable().body("Try again in a moment");
+    };
+
+    // A verified email first (an unverified one could be anyone's), so that
+    // nobody can take somebody's email as a username and get in its way;
+    // then the username
+    let by_email = if valid_email(login) {
+        users::table
+            .filter(users::email_verified.eq(true))
+            .filter(
+                diesel::dsl::sql::<diesel::sql_types::Bool>("lower(email) = lower(")
+                    .bind::<diesel::sql_types::Text, _>(login)
+                    .sql(")"),
+            )
+            .first::<User>(&mut conn)
+            .ok()
+    } else {
+        None
+    };
+    let user_result = match by_email {
+        Some(user) => Ok(user),
+        None => users::table
+            .filter(users::username.eq(&item.username))
+            .first::<User>(&mut conn),
+    };
 
     match user_result {
         Ok(user) => {
@@ -531,8 +565,12 @@ pub async fn forgot_password(
         return HttpResponse::ServiceUnavailable().body("Email is not configured");
     }
     let email = item.email.trim().to_string();
+    if !rate_limit::FORGOT_BY_IP.allow(&rate_limit::client_ip(&req)) {
+        return rate_limit::too_many();
+    }
     let answer = HttpResponse::Ok().json(serde_json::json!({"ok": true}));
-    if !valid_email(&email) {
+    // Over the limit for one mailbox it answers the same and sends nothing
+    if !valid_email(&email) || !rate_limit::FORGOT_BY_EMAIL.allow(&email.to_lowercase()) {
         return answer;
     }
     let token = {

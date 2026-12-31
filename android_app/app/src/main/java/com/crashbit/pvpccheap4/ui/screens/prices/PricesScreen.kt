@@ -2,6 +2,8 @@ package com.crashbit.pvpccheap4.ui.screens.prices
 
 import com.crashbit.pvpccheap4.ui.screens.homes.HomeTitle
 import com.crashbit.pvpccheap4.R
+import com.crashbit.pvpccheap4.ui.theme.statusColors
+import com.crashbit.pvpccheap4.ui.LoadErrorMessage
 import com.crashbit.pvpccheap4.ui.formatPrice
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
@@ -138,7 +140,15 @@ fun PricesScreen(
                 } else {
                     val prices = if (selectedTabIndex == 0) uiState.todayPrices else uiState.tomorrowPrices
 
-                    if (prices.isEmpty()) {
+                    val error = if (selectedTabIndex == 0) uiState.error else uiState.tomorrowError
+
+                    if (prices.isEmpty() && error != null) {
+                        LoadErrorMessage(
+                            onRetry = {
+                                if (selectedTabIndex == 0) viewModel.loadTodayPrices() else viewModel.loadTomorrowPrices()
+                            }
+                        )
+                    } else if (prices.isEmpty()) {
                         EmptyPricesMessage(
                             modifier = Modifier.align(Alignment.Center),
                             isTomorrow = selectedTabIndex == 1
@@ -151,6 +161,7 @@ fun PricesScreen(
                         }
 
                         val sortedPrices = prices.sortedBy { it.hour }
+                        val highest = prices.maxOf { it.price }.takeIf { it > 0 } ?: 1.0
                         val listState = rememberLazyListState()
 
                         // Today starts at the current hour (past hours are above), tomorrow at 00:00
@@ -169,6 +180,7 @@ fun PricesScreen(
                             items(sortedPrices) { price ->
                                 PriceItem(
                                     price = price,
+                                    share = (price.price / highest).toFloat().coerceIn(0.02f, 1f),
                                     isCheap = price.hour in cheapestHours,
                                     isCurrentHour = selectedTabIndex == 0 && price.hour == LocalTime.now().hour
                                 )
@@ -177,15 +189,6 @@ fun PricesScreen(
                     }
                 }
 
-                uiState.error?.let { error ->
-                    Text(
-                        text = error,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(16.dp)
-                    )
-                }
             }
         }
     }
@@ -204,7 +207,7 @@ fun CurrentPriceSummary(
             .padding(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (isCheap) {
-                Color(0xFF4CAF50).copy(alpha = 0.15f)
+                MaterialTheme.statusColors.good.copy(alpha = 0.15f)
             } else {
                 MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
             }
@@ -226,11 +229,11 @@ fun CurrentPriceSummary(
                 text = formatPrice(currentPrice.price),
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold,
-                color = if (isCheap) Color(0xFF4CAF50) else MaterialTheme.colorScheme.onSurface
+                color = if (isCheap) MaterialTheme.statusColors.good else MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "%02d:00 - %02d:00".format(currentPrice.hour, currentPrice.hour + 1),
+                text = "%02d:00 - %02d:00".format(currentPrice.hour, (currentPrice.hour + 1) % 24),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -241,6 +244,8 @@ fun CurrentPriceSummary(
 @Composable
 fun PriceItem(
     price: PriceData,
+    /** This hour's price against the dearest of the day, for the bar */
+    share: Float,
     isCheap: Boolean,
     isCurrentHour: Boolean
 ) {
@@ -249,64 +254,78 @@ fun PriceItem(
         colors = CardDefaults.cardColors(
             containerColor = when {
                 isCurrentHour -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-                isCheap -> Color(0xFF4CAF50).copy(alpha = 0.1f)
+                isCheap -> MaterialTheme.statusColors.good.copy(alpha = 0.1f)
                 else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
             }
         )
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = String.format("%02d:00", price.hour),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = if (isCurrentHour) FontWeight.Bold else FontWeight.Normal
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "-",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = String.format("%02d:00", price.hour + 1),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = formatPrice(price.price),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = when {
-                        isCheap -> Color(0xFF4CAF50)
-                        else -> MaterialTheme.colorScheme.onSurface
-                    }
-                )
-
-                if (isCheap) {
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = String.format("%02d:00", price.hour),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = if (isCurrentHour) FontWeight.Bold else FontWeight.Normal
+                    )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color(0xFF4CAF50).copy(alpha = 0.2f))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.main_prices_cheap),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFF4CAF50)
-                        )
+                    Text(
+                        text = "-",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = String.format("%02d:00", (price.hour + 1) % 24),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = formatPrice(price.price),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = when {
+                            isCheap -> MaterialTheme.statusColors.good
+                            else -> MaterialTheme.colorScheme.onSurface
+                        }
+                    )
+
+                    if (isCheap) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(MaterialTheme.statusColors.good.copy(alpha = 0.2f))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.main_prices_cheap),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.statusColors.good
+                            )
+                        }
                     }
                 }
             }
+            // How dear the hour is next to the others, at a glance
+            Box(
+                modifier = Modifier
+                    .padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
+                    .fillMaxWidth(share)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(
+                        if (isCheap) MaterialTheme.statusColors.good
+                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                    )
+            )
         }
     }
 }

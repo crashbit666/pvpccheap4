@@ -44,6 +44,18 @@ fn needs_release(last: Option<&(String, bool)>) -> bool {
     last.is_some_and(|(action, success)| !(action == "turn_off" && *success))
 }
 
+/// Minutes to wait after each failed attempt before the next one; after the
+/// last, the action is given up as failed. Half an hour in all: long enough
+/// for a plug cloud to come back, short enough to warn the user in time.
+const RETRY_DELAYS_MIN: [i64; 7] = [1, 1, 2, 3, 5, 8, 10];
+
+/// How long to wait after the `failures`-th failed attempt, None to give up
+fn retry_delay(failures: usize) -> Option<chrono::Duration> {
+    RETRY_DELAYS_MIN
+        .get(failures.checked_sub(1)?)
+        .map(|minutes| chrono::Duration::minutes(*minutes))
+}
+
 /// The automation engine that evaluates and executes rules
 pub struct AutomationEngine {
     pool: DbPool,
@@ -403,13 +415,32 @@ impl AutomationEngine {
 
         // Find rules that should turn OFF (not scheduled for current hour but have "turn_on" action).
         // Skip devices that another rule keeps on this hour.
-        let rules_to_turn_off: Vec<AutomationRule> = automation_rules::table
+        let mut rules_to_turn_off: Vec<AutomationRule> = automation_rules::table
             .filter(automation_rules::is_enabled.eq(true))
             .filter(automation_rules::action.eq("turn_on"))
             .filter(automation_rules::id.ne_all(&scheduled_rule_ids))
             .filter(automation_rules::device_id.ne_all(&scheduled_device_ids))
             .load(&mut conn)
             .unwrap_or_default();
+
+        // A one-off rule is disabled the moment its window ends: its device is
+        // still on from the hour before and nothing else would switch it off
+        let previous_hour = current_hour_start - chrono::Duration::hours(1);
+        let ended_once: Vec<AutomationRule> = automation_rules::table
+            .inner_join(scheduled_executions::table)
+            .filter(automation_rules::is_enabled.eq(false))
+            .filter(automation_rules::action.eq("turn_on"))
+            .filter(automation_rules::device_id.ne_all(&scheduled_device_ids))
+            .filter(scheduled_executions::scheduled_hour.eq(previous_hour))
+            .filter(scheduled_executions::status.ne_all(NOT_HOLDING))
+            .select(AutomationRule::as_select())
+            .load(&mut conn)
+            .unwrap_or_default();
+        rules_to_turn_off.extend(
+            ended_once
+                .into_iter()
+                .filter(|rule| crate::services::schedule_computation::is_once(&rule.config)),
+        );
 
         // For each rule not scheduled this hour, turn off the device (once per device)
         let mut turned_off_devices: Vec<i32> = Vec::new();
@@ -418,13 +449,16 @@ impl AutomationEngine {
             if turned_off_devices.contains(&rule.device_id) || empty.pauses(&rule) {
                 continue;
             }
-            // Check if this rule has any scheduled execution for today (to know if it's an automated rule)
+            // Only rules that plan hours switch off outside them. The hour
+            // before counts too: at midnight, a device left on by yesterday's
+            // last hour is switched off even if today has no hour at all
+            // (no price under the threshold, or no prices yet).
             let today_start = now.date().and_hms_opt(0, 0, 0).unwrap();
             let today_end = now.date().and_hms_opt(23, 59, 59).unwrap();
 
             let has_schedule_today: bool = scheduled_executions::table
                 .filter(scheduled_executions::rule_id.eq(rule.id))
-                .filter(scheduled_executions::scheduled_hour.ge(today_start))
+                .filter(scheduled_executions::scheduled_hour.ge(today_start.min(previous_hour)))
                 .filter(scheduled_executions::scheduled_hour.le(today_end))
                 .select(scheduled_executions::id)
                 .first::<i32>(&mut conn)
@@ -523,44 +557,31 @@ impl AutomationEngine {
             if let Some(sched) = current {
                 let new_retry_count = sched.retry_count + 1;
 
-                if new_retry_count >= 5 {
-                    // Max retries reached - mark as failed
-                    let update = UpdateScheduledExecution {
-                        status: Some(ExecutionStatus::Failed.as_str().to_string()),
-                        executed_at: None,
-                        execution_id: None,
-                        retry_count: Some(new_retry_count),
-                        last_retry_at: Some(now),
-                        next_retry_at: Some(None),
-                    };
+                let delay = retry_delay(new_retry_count.max(1) as usize);
+                // Out of attempts: failed. Otherwise again later, further apart each time
+                let update = UpdateScheduledExecution {
+                    status: Some(
+                        if delay.is_some() {
+                            ExecutionStatus::Retrying
+                        } else {
+                            ExecutionStatus::Failed
+                        }
+                        .as_str()
+                        .to_string(),
+                    ),
+                    executed_at: None,
+                    execution_id: None,
+                    retry_count: Some(new_retry_count),
+                    last_retry_at: Some(now),
+                    next_retry_at: Some(delay.map(|d| now + d)),
+                };
 
-                    diesel::update(
-                        scheduled_executions::table
-                            .filter(scheduled_executions::id.eq(scheduled_id)),
-                    )
-                    .set(&update)
-                    .execute(&mut conn)
-                    .ok();
-                } else {
-                    // Schedule retry in 1 minute
-                    let next_retry = now + chrono::Duration::minutes(1);
-                    let update = UpdateScheduledExecution {
-                        status: Some(ExecutionStatus::Retrying.as_str().to_string()),
-                        executed_at: None,
-                        execution_id: None,
-                        retry_count: Some(new_retry_count),
-                        last_retry_at: Some(now),
-                        next_retry_at: Some(Some(next_retry)),
-                    };
-
-                    diesel::update(
-                        scheduled_executions::table
-                            .filter(scheduled_executions::id.eq(scheduled_id)),
-                    )
-                    .set(&update)
-                    .execute(&mut conn)
-                    .ok();
-                }
+                diesel::update(
+                    scheduled_executions::table.filter(scheduled_executions::id.eq(scheduled_id)),
+                )
+                .set(&update)
+                .execute(&mut conn)
+                .ok();
             }
         }
     }
@@ -857,9 +878,9 @@ impl AutomationEngine {
         results
     }
 
-    /// Retry the hourly inverse turn-off when it failed, up to 5 attempts per hour.
+    /// Retry the hourly inverse turn-off when it failed, spaced as any other retry.
     async fn retry_failed_turn_offs(&self) -> Vec<ExecutionResult> {
-        const MAX_ATTEMPTS: usize = 5;
+        const MAX_ATTEMPTS: usize = RETRY_DELAYS_MIN.len() + 1;
         let mut results = Vec::new();
         let Ok(mut conn) = self.pool.get() else {
             return results;
@@ -868,33 +889,45 @@ impl AutomationEngine {
         let empty = EmptyHomes::load(&mut conn);
 
         // Turn-offs logged this hour, newest first
-        let attempts: Vec<(i32, bool)> = rule_executions::table
+        let now = crate::time::now_naive();
+        let attempts: Vec<(i32, bool, NaiveDateTime)> = rule_executions::table
             .filter(rule_executions::executed_at.ge(current_hour))
             .filter(rule_executions::action_taken.eq(RuleAction::TurnOff.as_str()))
             .order(rule_executions::executed_at.desc())
-            .select((rule_executions::rule_id, rule_executions::success))
+            .select((
+                rule_executions::rule_id,
+                rule_executions::success,
+                rule_executions::executed_at,
+            ))
             .load(&mut conn)
             .unwrap_or_default();
 
         let mut seen: Vec<i32> = Vec::new();
-        for (rule_id, success) in &attempts {
+        for (rule_id, success, last_attempt) in &attempts {
             if seen.contains(rule_id) {
                 continue;
             }
             seen.push(*rule_id);
-            let tries = attempts.iter().filter(|(id, _)| id == rule_id).count();
-            if *success || tries >= MAX_ATTEMPTS {
+            let tries = attempts.iter().filter(|(id, _, _)| id == rule_id).count();
+            if *success {
                 continue;
             }
+            match retry_delay(tries) {
+                Some(delay) if now - *last_attempt >= delay => {}
+                _ => continue, // not yet, or given up
+            }
 
-            // Only while the rule is still enabled and not scheduled for this hour
+            // Only while the rule is still enabled (or is a one-off that just
+            // ended, disabled with its device still on) and not scheduled now
             let Ok(rule) = automation_rules::table
                 .find(rule_id)
-                .filter(automation_rules::is_enabled.eq(true))
                 .first::<AutomationRule>(&mut conn)
             else {
                 continue;
             };
+            if !rule.is_enabled && !crate::services::schedule_computation::is_once(&rule.config) {
+                continue;
+            }
             if empty.pauses(&rule) {
                 continue; // release_paused_rules takes care of it
             }
@@ -938,6 +971,18 @@ impl AutomationEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_retries_are_spaced_and_end() {
+        // After the first failures, a minute; later further apart; then give up
+        assert_eq!(retry_delay(0), None);
+        assert_eq!(retry_delay(1), Some(chrono::Duration::minutes(1)));
+        assert_eq!(retry_delay(5), Some(chrono::Duration::minutes(5)));
+        assert_eq!(retry_delay(7), Some(chrono::Duration::minutes(10)));
+        assert_eq!(retry_delay(8), None);
+        // All of them fit in the hour they belong to
+        assert!(RETRY_DELAYS_MIN.iter().sum::<i64>() <= 30);
+    }
     use serde_json::json;
 
     #[test]

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="help_title">Help</string>
+    <string name="help_subtitle">How the app works</string>
+    <string name="help_q1">How do I start?</string>
+    <string name="help_a1">1. In Devices, add an integration (Meross, Shelly or Home Assistant) to bring in your plugs.\n2. Tap a plug and say how many watts its appliance draws, unless the plug measures it.\n3. In Rules, create a rule: which plug, how many hours it needs and between which hours it may run.\nFrom then on the app turns it on in the cheapest hours by itself.</string>
+    <string name="help_q2">How does a rule choose the hours?</string>
+    <string name="help_a2">Each evening, around 20:30, tomorrow\'s prices are published. With them the app picks, inside the time range you set, the cheapest hours your appliance needs. Until the prices are out, tomorrow has no hours yet: that is normal.</string>
+    <string name="help_q3">What if I switch a plug by hand?</string>
+    <string name="help_a3">You can, from the app or from the plug itself. A plug with no rules is never touched. A plug with rules goes back to its plan at the next hour on the dot: on if that hour is scheduled, off if it is not.</string>
+    <string name="help_q4">Does it work with the phone off?</string>
+    <string name="help_a4">Yes. The rules run on the PVPC Cheap server, not on your phone. The phone is only needed to change things, to get the notices and, if you use “Someone at home”, to say whether you are there.</string>
+    <string name="help_q5">Are the prices what I really pay?</string>
+    <string name="help_a5">Yes: they are the price of each kWh with tolls, charges and taxes included, for the zone and tariff of your home. The fixed part of the bill is apart. “How the bill works”, in Prices, explains it with today\'s figures.</string>
+    <string name="help_q6">Why did a plug not switch on?</string>
+    <string name="help_a6">Most often the plug has lost its Wi-Fi or the maker\'s cloud is failing. The app retries for a while and, if it cannot, sends you a notice. In Schedule you see what happened in each hour. Also check that the rule is not paused because nobody is home.</string>
+    <string name="help_q7">How is the saving worked out?</string>
+    <string name="help_a7">It compares what you paid in the hours the rules chose with what the same consumption would have cost at the average price of each day. It uses what the plug measures or, if it does not measure, the watts you set.</string>
+</resources>

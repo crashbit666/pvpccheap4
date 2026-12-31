@@ -52,6 +52,27 @@ fet i afegeix la data.
         l'API i la documentació). Ho ha de demanar el titular.
       - [ ] Alternativa oficial sense Meross: SmartThings (API pública amb
         OAuth; Meross s'hi integra oficialment) o Matter (punt 3).
+- [x] Revisió general de l'app i del servidor (31/12/2026, versió 1.8).
+      **Servidor:** tancat un forat a Meross (un usuari podia fer que el
+      servidor demanés adreces internes: ara només s'accepten el correu i la
+      contrasenya, els servidors coneguts de Meross i sense redireccions);
+      temps límit a totes les crides externes; límit d'intents a l'inici de
+      sessió, registre, restabliment, codis d'invitació i sincronització de
+      preus (`services/rate_limit.rs`, en memòria); una fallada de la base
+      de dades respon 503 i no 401 (l'app ja no tanca la sessió); les regles
+      d'un sol cop apaguen l'endoll en acabar; l'apagada a mitjanit també
+      es fa els dies sense hores; reintents durant 30 minuts (1, 1, 2, 3, 5,
+      8 i 10 min); índex únic als dispositius; `/health` i comprovació de
+      salut del contenidor; el registre d'accessos no desa els tokens.
+      **App:** colors propis (ja no els del sistema), errors visibles amb
+      «Torna-ho a provar» en lloc de llistes buides, avís de sessió
+      caducada, pròxima execució a cada regla, estalvi del mes passat i de
+      l'any, notificació diària de les hores barates de demà, Ajuda, guia
+      de primers passos, endolls que no responen i giny de pantalla d'inici.
+      **Pendent d'aquella revisió:** correu de suport a l'Ajuda (no n'hi ha
+      cap de definit), comprovació de salut del cron, límit de la IA en
+      memòria, `update_rule` sense transacció, i les hores segons el
+      rellotge del mòbil i no la zona de la casa.
 
 ## 2. Intel·ligència: el que el fa diferent
 

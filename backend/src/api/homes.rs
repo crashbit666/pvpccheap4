@@ -293,6 +293,9 @@ pub async fn join_home(
     let Ok(user_id) = claims.sub.parse::<i32>() else {
         return HttpResponse::BadRequest().body("Invalid user ID");
     };
+    if !crate::services::rate_limit::JOIN.allow(&claims.sub) {
+        return crate::services::rate_limit::too_many();
+    }
     let Ok(mut conn) = pool.get() else {
         return HttpResponse::InternalServerError().body("Database connection error");
     };

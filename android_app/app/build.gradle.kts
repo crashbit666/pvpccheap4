@@ -121,6 +121,8 @@ dependencies {
     // DataStore
     implementation(libs.datastore.preferences)
     implementation(libs.work.runtime.ktx)
+    implementation(libs.glance.appwidget)
+    implementation(libs.glance.material3)
     implementation(libs.billing.ktx)
     implementation(libs.play.services.location)
 

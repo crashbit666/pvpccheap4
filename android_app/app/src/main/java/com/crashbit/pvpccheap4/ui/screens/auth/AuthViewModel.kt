@@ -30,6 +30,7 @@ class AuthViewModel @Inject constructor(
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
     val isLoggedIn: Flow<Boolean> = authRepository.isLoggedIn
+    val sessionExpired: Flow<Boolean> = authRepository.sessionExpired
     val userEmail: Flow<String?> = authRepository.userEmail
     val userName: Flow<String?> = authRepository.userName
 

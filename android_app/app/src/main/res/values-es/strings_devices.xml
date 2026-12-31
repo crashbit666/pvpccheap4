@@ -21,10 +21,8 @@
     <string name="devices_mode_manual">Manual</string>
     <string name="devices_mode_automatic">Automático · %1$s</string>
     <string name="devices_measures_power">%1$s · mide el consumo</string>
-    <string name="devices_empty_title">Ningún dispositivo configurado</string>
-    <string name="devices_empty_text">Añade una integración para sincronizar tus dispositivos</string>
     <string name="devices_connection_error_title">No hay acceso al servicio</string>
-    <string name="devices_connection_error_text">No se ha podido conectar con la nube de PVPCCheap. Comprueba tu conexión a internet.</string>
+    <string name="devices_connection_error_text">No se ha podido conectar con la nube de PVPC Cheap. Comprueba tu conexión a internet.</string>
     <string name="devices_retry">Volver a intentarlo</string>
 
     <!-- Devices view model -->
@@ -133,4 +131,10 @@
     <string name="devices_alerts_channel_description">Cuando un enchufe no se ha podido encender o apagar</string>
     <string name="devices_provider_down_title">%1$s no responde</string>
     <string name="devices_provider_down_text">Desde %1$s no ha funcionado ninguna acción con %2$s, para nadie. %2$s no tiene una API oficial y quizá la ha cambiado; ya estamos avisados. Mientras tanto, si tienes Home Assistant, conecta allí los enchufes (muchos Meross funcionan con Matter o HomeKit) y añade Home Assistant aquí.</string>
+    <string name="devices_savings_last_month">Mes pasado</string>
+    <string name="devices_savings_this_year">Este año</string>
+    <string name="devices_savings_nothing">Ninguna regla ha encendido nada en este periodo.</string>
+    <string name="devices_welcome_title">Te damos la bienvenida a PVPC Cheap</string>
+    <string name="devices_welcome_text">La app enciende tus aparatos en las horas más baratas de la luz, ella sola. Tres pasos y ya funciona:</string>
+    <string name="devices_unreachable">No responde. Comprueba que esté enchufado y conectado al wifi.</string>
 </resources>

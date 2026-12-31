@@ -97,6 +97,12 @@ pub trait SmartHomeProvider: Send + Sync {
     /// Human-readable display name
     fn display_name(&self) -> &'static str;
 
+    /// What a user may send when adding the integration: the fields they type.
+    /// Everything else in the stored credentials is written by the server.
+    fn user_credentials(&self, credentials: &Value) -> Value {
+        credentials.clone()
+    }
+
     /// Validates credentials and returns session data
     async fn login(&self, credentials: &Value) -> Result<Value, ProviderError>;
 

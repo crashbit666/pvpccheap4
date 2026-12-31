@@ -434,6 +434,7 @@ fun AccountScreen(
                         }
                     }
                 }
+                AccountSection.HELP -> HelpSection()
                 AccountSection.LEGAL -> {
                     val uriHandler = LocalUriHandler.current
                     SettingsCard(

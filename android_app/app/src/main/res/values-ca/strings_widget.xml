@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Preu de la llum</string>
+    <string name="widget_description">El preu de la llum ara i les pròximes hores barates</string>
+    <string name="widget_now">Ara · %1$s</string>
+    <string name="widget_cheap_now">Barat ara, fins a les %1$s</string>
+    <string name="widget_next_cheap">Pròximes hores barates: %1$s</string>
+    <string name="widget_no_cheap">Avui ja no queden hores barates</string>
+    <string name="widget_login">Obre l\'app per iniciar la sessió</string>
+    <string name="widget_no_prices">Preus no disponibles</string>
+</resources>

@@ -13,6 +13,46 @@ async fn health_check() -> impl Responder {
     }))
 }
 
+/// Whether the server can really work: it answers and reaches the database.
+/// The container's health check asks this.
+#[get("/health")]
+async fn health(pool: web::Data<db::DbPool>) -> impl Responder {
+    let alive = web::block(move || {
+        use diesel::prelude::*;
+        pool.get()
+            .ok()
+            .and_then(|mut conn| diesel::sql_query("SELECT 1").execute(&mut conn).ok())
+            .is_some()
+    })
+    .await
+    .unwrap_or(false);
+    if alive {
+        HttpResponse::Ok().body("ok")
+    } else {
+        HttpResponse::ServiceUnavailable().body("database unreachable")
+    }
+}
+
+/// `backend healthcheck`: asks the running server for /health and exits 0 or 1.
+/// The image has no curl, so the binary checks itself.
+fn healthcheck() -> ! {
+    use std::io::{Read, Write};
+    use std::time::Duration;
+    let healthy = std::net::TcpStream::connect_timeout(
+        &std::net::SocketAddr::from(([127, 0, 0, 1], 8080)),
+        Duration::from_secs(3),
+    )
+    .and_then(|mut stream| {
+        stream.set_read_timeout(Some(Duration::from_secs(4)))?;
+        stream.write_all(b"GET /health HTTP/1.0\r\nHost: localhost\r\n\r\n")?;
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer)?;
+        Ok(answer.starts_with("HTTP/1.0 200") || answer.starts_with("HTTP/1.1 200"))
+    })
+    .unwrap_or(false);
+    std::process::exit(if healthy { 0 } else { 1 })
+}
+
 #[get("/api/providers")]
 async fn list_providers(registry: web::Data<ProviderRegistry>) -> impl Responder {
     let providers: Vec<_> = registry
@@ -33,6 +73,9 @@ async fn list_providers(registry: web::Data<ProviderRegistry>) -> impl Responder
 
 #[actix_web::main]
 async fn main() -> std::io::Result<()> {
+    if std::env::args().nth(1).as_deref() == Some("healthcheck") {
+        healthcheck();
+    }
     env_logger::init_from_env(env_logger::Env::new().default_filter_or("info"));
 
     // Refuse to start without a real JWT signing secret
@@ -68,6 +111,7 @@ async fn main() -> std::io::Result<()> {
             .app_data(web::Data::new(provider_registry.clone()))
             .app_data(draft_limit.clone())
             .service(health_check)
+            .service(health)
             .service(list_providers)
             .configure(api::config)
     })

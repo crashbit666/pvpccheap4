@@ -67,7 +67,7 @@ async fn access_token() -> Result<String, String> {
     )
     .map_err(|e| e.to_string())?;
 
-    let response: Value = reqwest::Client::new()
+    let response: Value = crate::http::client()
         .post(&account.token_uri)
         .timeout(Duration::from_secs(20))
         .header("Content-Type", "application/x-www-form-urlencoded")
@@ -168,7 +168,7 @@ pub async fn get_subscription(purchase_token: &str) -> Result<Subscription, Stri
         package(),
         urlencoding::encode(purchase_token)
     );
-    let response = reqwest::Client::new()
+    let response = crate::http::client()
         .get(url)
         .timeout(Duration::from_secs(20))
         .bearer_auth(access_token().await?)
@@ -194,7 +194,7 @@ pub async fn acknowledge(product_id: &str, purchase_token: &str) -> Result<(), S
         urlencoding::encode(product_id),
         urlencoding::encode(purchase_token)
     );
-    let response = reqwest::Client::new()
+    let response = crate::http::client()
         .post(url)
         .timeout(Duration::from_secs(20))
         .bearer_auth(access_token().await?)

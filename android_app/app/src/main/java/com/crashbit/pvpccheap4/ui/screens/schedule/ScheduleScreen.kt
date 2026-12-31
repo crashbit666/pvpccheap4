@@ -2,6 +2,8 @@ package com.crashbit.pvpccheap4.ui.screens.schedule
 
 import com.crashbit.pvpccheap4.ui.screens.homes.HomeTitle
 import com.crashbit.pvpccheap4.R
+import com.crashbit.pvpccheap4.ui.theme.statusColors
+import com.crashbit.pvpccheap4.ui.LoadErrorMessage
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.crashbit.pvpccheap4.ui.formatDayTitle
@@ -137,6 +139,8 @@ fun ScheduleScreen(
                     CircularProgressIndicator(
                         modifier = Modifier.align(Alignment.Center)
                     )
+                } else if (uiState.error != null) {
+                    LoadErrorMessage(onRetry = viewModel::refresh, detail = uiState.error)
                 } else if (uiState.scheduleItems.isEmpty()) {
                     EmptyScheduleMessage(
                         modifier = Modifier.align(Alignment.Center)
@@ -165,15 +169,6 @@ fun ScheduleScreen(
                     }
                 }
 
-                uiState.error?.let { error ->
-                    Text(
-                        text = error,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(16.dp)
-                    )
-                }
             }
         }
     }
@@ -222,7 +217,7 @@ fun ScheduleItemCard(item: ScheduleItem) {
                     Text(
                         text = price,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF4CAF50)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -237,17 +232,19 @@ fun ScheduleItemCard(item: ScheduleItem) {
 
 @Composable
 fun StatusBadge(status: ScheduleStatus) {
-    val (text, backgroundColor, textColor) = when (status) {
-        ScheduleStatus.COMPLETED_OFF -> Triple(stringResource(R.string.main_status_off), Color(0xFF4CAF50).copy(alpha = 0.2f), Color(0xFF4CAF50))
-        ScheduleStatus.COMPLETED_ON -> Triple(stringResource(R.string.main_status_on), Color(0xFF2196F3).copy(alpha = 0.2f), Color(0xFF2196F3))
-        ScheduleStatus.FAILED -> Triple(stringResource(R.string.main_status_failed), Color(0xFFF44336).copy(alpha = 0.2f), Color(0xFFF44336))
-        ScheduleStatus.RETRYING -> Triple(stringResource(R.string.main_status_retrying), Color(0xFFFF9800).copy(alpha = 0.2f), Color(0xFFFF9800))
-        ScheduleStatus.MISSED -> Triple(stringResource(R.string.main_status_missed), Color(0xFF9E9E9E).copy(alpha = 0.2f), Color(0xFF757575))
-        ScheduleStatus.DONE -> Triple(stringResource(R.string.main_status_done), Color(0xFF4CAF50).copy(alpha = 0.1f), Color(0xFF4CAF50))
-        ScheduleStatus.AWAY -> Triple(stringResource(R.string.main_status_away), Color(0xFF9E9E9E).copy(alpha = 0.2f), Color(0xFF757575))
-        ScheduleStatus.PENDING -> Triple(stringResource(R.string.main_status_pending), Color(0xFF9E9E9E).copy(alpha = 0.2f), Color(0xFF9E9E9E))
-        ScheduleStatus.EXECUTING -> Triple(stringResource(R.string.main_status_executing), Color(0xFF2196F3).copy(alpha = 0.1f), Color(0xFF2196F3))
+    val colors = MaterialTheme.statusColors
+    val (text, textColor) = when (status) {
+        ScheduleStatus.COMPLETED_OFF -> stringResource(R.string.main_status_off) to colors.good
+        ScheduleStatus.COMPLETED_ON -> stringResource(R.string.main_status_on) to colors.info
+        ScheduleStatus.FAILED -> stringResource(R.string.main_status_failed) to MaterialTheme.colorScheme.error
+        ScheduleStatus.RETRYING -> stringResource(R.string.main_status_retrying) to colors.warning
+        ScheduleStatus.MISSED -> stringResource(R.string.main_status_missed) to colors.neutral
+        ScheduleStatus.DONE -> stringResource(R.string.main_status_done) to colors.good
+        ScheduleStatus.AWAY -> stringResource(R.string.main_status_away) to colors.neutral
+        ScheduleStatus.PENDING -> stringResource(R.string.main_status_pending) to colors.neutral
+        ScheduleStatus.EXECUTING -> stringResource(R.string.main_status_executing) to colors.info
     }
+    val backgroundColor = textColor.copy(alpha = 0.15f)
 
     Box(
         modifier = Modifier

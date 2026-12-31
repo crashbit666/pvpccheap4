@@ -85,6 +85,7 @@ class AuthRepository @Inject constructor(
     }
 
     val isLoggedIn: Flow<Boolean> = tokenManager.isLoggedIn
+    val sessionExpired: Flow<Boolean> = tokenManager.sessionExpired
     val userEmail: Flow<String?> = tokenManager.userEmail
     val userName: Flow<String?> = tokenManager.userName
 
@@ -103,6 +104,7 @@ class AuthRepository @Inject constructor(
             } else {
                 Result.Error(
                     if (response.code() == 401) context.getString(R.string.account_error_bad_credentials)
+                    else if (response.code() == 429) context.getString(R.string.account_error_too_many)
                     else context.getString(R.string.account_error_login_code, response.code()),
                     response.code()
                 )
@@ -122,7 +124,9 @@ class AuthRepository @Inject constructor(
             } else {
                 val body = response.errorBody()?.string().orEmpty()
                 Result.Error(
-                    if (response.code() == 409) {
+                    if (response.code() == 429) {
+                        context.getString(R.string.account_error_too_many)
+                    } else if (response.code() == 409) {
                         if (body.contains("Email")) context.getString(R.string.account_error_email_taken) else context.getString(R.string.account_error_username_taken)
                     }
                     else if (response.code() == 400) {

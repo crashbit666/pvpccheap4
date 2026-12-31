@@ -69,9 +69,10 @@ class DeviceRepository @Inject constructor(
         }
     }
 
-    suspend fun getSavings(): Result<Savings> {
+    /** Days in YYYY-MM-DD, both included; without them, this month so far */
+    suspend fun getSavings(from: String? = null, to: String? = null): Result<Savings> {
         return try {
-            val response = apiService.getSavings()
+            val response = apiService.getSavings(from, to)
             if (response.isSuccessful && response.body() != null) {
                 Result.Success(response.body()!!)
             } else {

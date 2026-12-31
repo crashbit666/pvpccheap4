@@ -2,6 +2,7 @@ package com.crashbit.pvpccheap4.ui.screens.devices
 
 import com.crashbit.pvpccheap4.ui.screens.homes.HomeTitle
 import com.crashbit.pvpccheap4.R
+import com.crashbit.pvpccheap4.ui.theme.statusColors
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -205,7 +207,7 @@ fun DevicesScreen(
                     }
 
                     uiState.savings?.let { savings ->
-                        item { SavingsCard(savings) }
+                        item { SavingsCard(savings, uiState.savingsPeriod, viewModel::setSavingsPeriod) }
                     }
 
                     // Integrations section
@@ -243,6 +245,7 @@ fun DevicesScreen(
                     } else if (uiState.devices.isEmpty() && integrations.isEmpty()) {
                         item {
                             EmptyDevicesMessage(
+                                onAddIntegration = onAddIntegration,
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
@@ -406,7 +409,7 @@ fun IntegrationCard(
                         else R.string.devices_integration_inactive
                     ),
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (integration.isActive) Color(0xFF4CAF50) else MaterialTheme.colorScheme.error
+                    color = if (integration.isActive) MaterialTheme.statusColors.good else MaterialTheme.colorScheme.error
                 )
             }
 
@@ -468,6 +471,14 @@ fun DeviceCard(
                     color = if (rules.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant
                     else MaterialTheme.colorScheme.primary
                 )
+                if (device.reachable == false) {
+                    // The switch shows the last state known, which may be old
+                    Text(
+                        text = stringResource(R.string.devices_unreachable),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
 
             IconButton(onClick = onHistory) {
@@ -480,7 +491,7 @@ fun DeviceCard(
                 checked = device.isOn,
                 onCheckedChange = { onToggle() },
                 colors = SwitchDefaults.colors(
-                    checkedTrackColor = Color(0xFF4CAF50),
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
                     checkedThumbColor = Color.White
                 )
             )
@@ -488,23 +499,36 @@ fun DeviceCard(
     }
 }
 
+/** Nothing set up yet: what the app does and the three steps to get it going */
 @Composable
-fun EmptyDevicesMessage(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+fun EmptyDevicesMessage(onAddIntegration: () -> Unit, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
     ) {
-        Text(
-            text = stringResource(R.string.devices_empty_title),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = stringResource(R.string.devices_empty_text),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-        )
+        Column(Modifier.padding(20.dp)) {
+            Text(
+                text = stringResource(R.string.devices_welcome_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.devices_welcome_text),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = stringResource(R.string.help_a1),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Button(onClick = onAddIntegration) {
+                Text(stringResource(R.string.devices_add_integration))
+            }
+        }
     }
 }
 

@@ -30,4 +30,8 @@
     <string name="main_error_prices_tomorrow">No se han podido cargar los precios de mañana</string>
     <string name="main_error_cheapest_hours">No se han podido cargar las horas más baratas</string>
     <string name="main_status_away">Nadie en casa</string>
+    <string name="main_cheap_title">Horas baratas de mañana</string>
+    <string name="main_cheap_text">Mañana las horas más baratas son %1$s. Desde %2$s.</string>
+    <string name="main_cheap_channel_name">Precios de mañana</string>
+    <string name="main_cheap_channel_description">Cada tarde, cuáles serán las horas más baratas de mañana</string>
 </resources>

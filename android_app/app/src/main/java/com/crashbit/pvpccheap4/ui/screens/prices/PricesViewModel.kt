@@ -18,6 +18,8 @@ import javax.inject.Inject
 data class PricesUiState(
     val isLoading: Boolean = false,
     val error: String? = null,
+    /** Tomorrow's prices could not be asked for, which is not the same as not published yet */
+    val tomorrowError: String? = null,
     val todayPrices: List<PriceData> = emptyList(),
     val tomorrowPrices: List<PriceData> = emptyList(),
     val todayCheapestHours: Set<Int> = emptySet(),
@@ -91,7 +93,7 @@ class PricesViewModel @Inject constructor(
     fun loadTomorrowPrices() {
         loadingTomorrow?.cancel()
         loadingTomorrow = viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+            _uiState.value = _uiState.value.copy(isLoading = true, tomorrowError = null)
 
             when (val result = priceRepository.getPricesTomorrow()) {
                 is Result.Success -> {
@@ -108,6 +110,7 @@ class PricesViewModel @Inject constructor(
                     _uiState.value = _uiState.value.copy(
                         tomorrowPrices = emptyList(),
                         tomorrowCheapestHours = emptySet(),
+                        tomorrowError = result.message.takeIf { result.isConnectionError || (result.code ?: 0) >= 500 },
                         isLoading = false
                     )
                 }

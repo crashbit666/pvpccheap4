@@ -104,7 +104,7 @@ impl PriceService {
             .esios_token
             .as_ref()
             .ok_or(PriceFetchError::MissingToken)?;
-        let client = reqwest::Client::new();
+        let client = crate::http::client();
         let mut prices = fetch_pvpc_prices(&client, date, token).await?;
 
         let mut others = vec![
@@ -919,7 +919,7 @@ mod tests {
     #[tokio::test]
     #[ignore]
     async fn test_live_prices() {
-        let client = reqwest::Client::new();
+        let client = crate::http::client();
         let today = crate::time::today();
         let tolls = fetch_tolls(&client, today).await.unwrap();
         assert_eq!(

@@ -91,7 +91,7 @@
     <string name="account_delete">Esborrar</string>
 
     <!-- Errors from the server -->
-    <string name="account_error_connection">No hi ha accés al servei del núvol de PVPCCheap</string>
+    <string name="account_error_connection">No hi ha accés al servei del núvol de PVPC Cheap</string>
     <string name="account_error_network">Error de xarxa</string>
     <string name="account_error_login">No s\'ha pogut entrar</string>
     <string name="account_error_bad_credentials">Usuari o contrasenya incorrectes</string>
@@ -158,4 +158,7 @@
     <string name="account_menu_alerts_on">Activats</string>
     <string name="account_menu_alerts_off">Desactivats</string>
     <string name="account_menu_legal">Privacitat i condicions</string>
+    <string name="account_session_expired_title">Sessió caducada</string>
+    <string name="account_session_expired_text">Torna a iniciar la sessió a PVPC Cheap. Fins llavors l\'app no et pot avisar d\'endolls que fallen ni dir al servidor si hi ha algú a casa.</string>
+    <string name="account_error_too_many">Massa intents. Espera uns minuts i torna-ho a provar.</string>
 </resources>
