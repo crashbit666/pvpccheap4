@@ -5,7 +5,7 @@
     <string name="presence_text_home">Hay alguien en casa: las reglas funcionan como siempre.</string>
     <string name="presence_text_away">No hay nadie en casa: cada regla que depende de ello queda en pausa enseguida o al cabo de las horas que hayas elegido.</string>
     <string name="presence_add">Añadir este móvil</string>
-    <string name="presence_add_hint">Hazlo cuando estés en casa: la casa será donde está ahora el móvil.</string>
+    <string name="presence_add_hint">La app propone el lugar donde está ahora el móvil y puedes mover el punto en el mapa.</string>
     <string name="presence_this_phone">%1$s (este móvil)</string>
     <string name="presence_phone_home">En casa · última noticia %1$s</string>
     <string name="presence_phone_away">Fuera · última noticia %1$s</string>
@@ -27,4 +27,9 @@
     <string name="presence_error_location">No se ha encontrado una ubicación lo bastante precisa. Comprueba que la ubicación esté activada y vuelve a probar cerca de una ventana.</string>
     <string name="presence_error_save">No se ha podido guardar el móvil</string>
     <string name="presence_error_geofence">Ahora Android no puede vigilar tu casa. Comprueba que la ubicación y su precisión (búsqueda de Wi-Fi) estén activadas.</string>
+    <string name="presence_point_title">¿Dónde está tu casa?</string>
+    <string name="presence_point_text">Mueve el mapa hasta que la marca esté sobre tu casa. Dentro del círculo, el móvil cuenta como en casa.</string>
+    <string name="presence_point_save">Guardar</string>
+    <string name="presence_point_show">Ver o mover la casa</string>
+    <string name="presence_point_saved">Casa cambiada de sitio</string>
 </resources>

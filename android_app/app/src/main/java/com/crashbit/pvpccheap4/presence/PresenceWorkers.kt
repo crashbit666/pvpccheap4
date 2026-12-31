@@ -25,7 +25,7 @@ interface PresenceDependencies {
     fun homePresence(): HomePresence
 }
 
-private fun homePresence(context: Context): HomePresence =
+internal fun homePresence(context: Context): HomePresence =
     EntryPointAccessors.fromApplication(context, PresenceDependencies::class.java).homePresence()
 
 /** Sends "home" or "away" to the server, as soon as there is network */
@@ -51,6 +51,11 @@ class PresenceReportWorker(context: Context, params: WorkerParameters) : Corouti
                 .setBackoffCriteria(BackoffPolicy.LINEAR, 30, TimeUnit.SECONDS)
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork("$WORK_NAME-$installationId", ExistingWorkPolicy.REPLACE, request)
+        }
+
+        /** A newer crossing reached the server: one still waiting is out of date */
+        fun cancel(context: Context, installationId: String) {
+            WorkManager.getInstance(context).cancelUniqueWork("$WORK_NAME-$installationId")
         }
     }
 }

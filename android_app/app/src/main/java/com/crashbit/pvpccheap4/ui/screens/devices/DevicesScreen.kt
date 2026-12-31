@@ -220,6 +220,7 @@ fun DevicesScreen(
                         items(integrations) { integration ->
                             IntegrationCard(
                                 integration = integration,
+                                otherHomes = ownHomes.size > 1,
                                 deviceCount = uiState.devices.count { it.integrationId == integration.id },
                                 onDelete = { integration.id?.let { viewModel.deleteIntegration(it) } },
                                 onSync = { integration.id?.let { viewModel.syncDevices() } }
@@ -342,6 +343,8 @@ fun AlertCard(alert: Alert) {
 @Composable
 fun IntegrationCard(
     integration: Integration,
+    /** Its devices may also be in other homes, and deleting it takes those too */
+    otherHomes: Boolean,
     deviceCount: Int,
     onDelete: () -> Unit,
     onSync: () -> Unit
@@ -354,7 +357,8 @@ fun IntegrationCard(
             onDismissRequest = { confirmDelete = false },
             title = { Text(stringResource(R.string.devices_delete_integration_title, providerName)) },
             text = {
-                Text(
+                if (otherHomes) Text(stringResource(R.string.home_delete_integration_text, providerName))
+                else Text(
                     pluralStringResource(
                         R.plurals.devices_delete_integration_text,
                         deviceCount,

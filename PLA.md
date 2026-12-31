@@ -104,6 +104,11 @@ fet i afegeix la data.
       ella (versions anteriors) és la primera casa pròpia.
       *Codi fet 30/12/2026.* Falta: desplegar (amb còpia de la base de dades
       abans: la migració mou columnes) i provar-ho amb dos mòbils.
+- [ ] **Avisos de sortida i arribada a l'instant** (app 1.7): fins a la 1.6
+      l'avís es quedava en una cua que s'atura amb el mòbil adormit (31/12:
+      gairebé 4 h de retard). Ara s'envia en detectar el canvi i cada hora es
+      comprova la posició. El punt de casa es veu i es mou en un mapa
+      (MapLibre i OpenFreeMap). Falta: provar-ho tota una nit fora de casa.
 - [ ] **Menú de Compte** ordenat en pàgines (app 1.7): casa, compte i app.
       *Codi fet 30/12/2026.*
 - [x] **Gràfics per dispositiu**: botó de gràfics a cada dispositiu; per a

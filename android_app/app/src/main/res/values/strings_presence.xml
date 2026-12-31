@@ -5,7 +5,7 @@
     <string name="presence_text_home">Somebody is at home: the rules run as usual.</string>
     <string name="presence_text_away">Nobody is at home: each rule that depends on it pauses at once or after the hours you chose.</string>
     <string name="presence_add">Add this phone</string>
-    <string name="presence_add_hint">Do it while you are at home: home will be where the phone is now.</string>
+    <string name="presence_add_hint">The app proposes where the phone is now, and you can move the point on the map.</string>
     <string name="presence_this_phone">%1$s (this phone)</string>
     <string name="presence_phone_home">At home · last update %1$s</string>
     <string name="presence_phone_away">Away · last update %1$s</string>
@@ -27,4 +27,9 @@
     <string name="presence_error_location">Couldn\'t find a precise location. Check that the location is on and try again near a window.</string>
     <string name="presence_error_save">Couldn\'t save the phone</string>
     <string name="presence_error_geofence">Android can\'t watch your home right now. Check that the location and its accuracy (Wi-Fi scanning) are on.</string>
+    <string name="presence_point_title">Where is your home?</string>
+    <string name="presence_point_text">Drag the map until the pin is on your home. Inside the circle, the phone counts as at home.</string>
+    <string name="presence_point_save">Save</string>
+    <string name="presence_point_show">See or move the home</string>
+    <string name="presence_point_saved">Home moved</string>
 </resources>

@@ -3,6 +3,7 @@ package com.crashbit.pvpccheap4.ui.screens.account
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.location.Location
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -46,6 +47,7 @@ import com.crashbit.pvpccheap4.data.repository.HomeRepository
 import com.crashbit.pvpccheap4.data.repository.Result
 import com.crashbit.pvpccheap4.presence.HomePresence
 import com.crashbit.pvpccheap4.presence.SleepRisk
+import com.crashbit.pvpccheap4.presence.WatchedHome
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,10 +57,19 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/** The home's point on the map, before saving it */
+data class HomePoint(
+    val latitude: Double,
+    val longitude: Double,
+    /** The home to correct; null when adding this phone */
+    val home: WatchedHome? = null
+)
+
 data class PresenceUiState(
     val presence: Presence? = null,
     val sleepRisk: SleepRisk? = null,
     val isWorking: Boolean = false,
+    val point: HomePoint? = null,
     val message: String? = null
 )
 
@@ -114,7 +125,41 @@ class PresenceViewModel @Inject constructor(
         }
     }
 
-    fun enable() = run(R.string.presence_enabled) { inHome { homePresence.enable(it) } }
+    /** Proposes where the phone is now; the user checks it on the map before adding it */
+    fun add() {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isWorking = true)
+            _uiState.value = when (val here = homePresence.locate()) {
+                is Result.Success ->
+                    _uiState.value.copy(isWorking = false, point = HomePoint(here.data.latitude, here.data.longitude))
+                is Result.Error -> _uiState.value.copy(isWorking = false, message = here.message)
+                is Result.Loading -> _uiState.value
+            }
+        }
+    }
+
+    fun showPoint(home: WatchedHome) {
+        _uiState.value = _uiState.value.copy(point = HomePoint(home.latitude, home.longitude, home))
+    }
+
+    fun closePoint() {
+        _uiState.value = _uiState.value.copy(point = null)
+    }
+
+    fun savePoint(latitude: Double, longitude: Double) {
+        val point = _uiState.value.point ?: return
+        closePoint()
+        if (point.home != null) {
+            run(R.string.presence_point_saved) { homePresence.move(point.home, latitude, longitude) }
+        } else {
+            // The phone is where the map opened
+            val meters = FloatArray(1)
+            Location.distanceBetween(point.latitude, point.longitude, latitude, longitude, meters)
+            run(R.string.presence_enabled) {
+                inHome { homePresence.enable(it, latitude, longitude, atHome = meters[0] <= HomePresence.RADIUS_METERS) }
+            }
+        }
+    }
 
     fun remove(phone: Phone) = run(R.string.presence_removed) {
         inHome { homePresence.remove(it, phone.installationId) }
@@ -147,7 +192,7 @@ fun PresenceCard(onMessage: suspend (String) -> Unit, viewModel: PresenceViewMod
 
     // Android asks in two steps: first the precise location, then "Allow all the time"
     val backgroundLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        if (HomePresence.hasPermissions(context)) viewModel.enable() else showSettings = true
+        if (HomePresence.hasPermissions(context)) viewModel.add() else showSettings = true
     }
     val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if (HomePresence.hasPreciseLocation(context)) {
@@ -180,6 +225,11 @@ fun PresenceCard(onMessage: suspend (String) -> Unit, viewModel: PresenceViewMod
                 onRemove = { viewModel.remove(phone) }
             )
         }
+        watchedHomes.find { home -> phones.any { it.installationId == home.installationId } }?.let { home ->
+            OutlinedButton(onClick = { viewModel.showPoint(home) }, enabled = !uiState.isWorking) {
+                Text(stringResource(R.string.presence_point_show))
+            }
+        }
         val risk = uiState.sleepRisk
         if (risk != null && phones.any(::isThisPhone)) {
             SleepWarning(risk, onOpenSettings = { openAppSettings(context) })
@@ -188,7 +238,7 @@ fun PresenceCard(onMessage: suspend (String) -> Unit, viewModel: PresenceViewMod
             CircularProgressIndicator(Modifier.size(24.dp))
         } else if (uiState.presence != null && phones.none(::isThisPhone)) {
             OutlinedButton(onClick = {
-                if (HomePresence.hasPermissions(context)) viewModel.enable() else showDisclosure = true
+                if (HomePresence.hasPermissions(context)) viewModel.add() else showDisclosure = true
             }) { Text(stringResource(R.string.presence_add)) }
             Text(
                 stringResource(R.string.presence_add_hint),
@@ -196,6 +246,10 @@ fun PresenceCard(onMessage: suspend (String) -> Unit, viewModel: PresenceViewMod
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+
+    uiState.point?.let {
+        HomePointDialog(it.latitude, it.longitude, onDismiss = viewModel::closePoint, onSave = viewModel::savePoint)
     }
 
     // Google Play wants this said, in the app, before Android asks for the permission

@@ -679,7 +679,7 @@ fun AddRuleScreen(
                 )
             } else if (uiState.devices.isEmpty()) {
                 Text(
-                    text = stringResource(R.string.rules_no_devices),
+                    text = stringResource(if (homes.size > 1) R.string.home_rule_no_devices else R.string.rules_no_devices),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error
                 )

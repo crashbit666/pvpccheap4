@@ -60,4 +60,6 @@
         <item quantity="many">Compartida amb %1$d persones</item>
         <item quantity="other">Compartida amb %1$d persones</item>
     </plurals>
+    <string name="home_delete_integration_text">Es desconnectarà %1$s i s\'esborraran tots els seus dispositius, a totes les cases, amb les seves regles i l\'historial.</string>
+    <string name="home_rule_no_devices">No hi ha dispositius en aquesta casa.</string>
 </resources>

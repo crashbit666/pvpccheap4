@@ -5,7 +5,7 @@
     <string name="presence_text_home">Hi ha algú a casa: les regles funcionen com sempre.</string>
     <string name="presence_text_away">No hi ha ningú a casa: cada regla que en depèn queda en pausa de seguida o al cap de les hores que hagis triat.</string>
     <string name="presence_add">Afegeix aquest mòbil</string>
-    <string name="presence_add_hint">Fes-ho quan siguis a casa: la casa serà on és ara el mòbil.</string>
+    <string name="presence_add_hint">L\'app proposa el lloc on és ara el mòbil i pots moure el punt al mapa.</string>
     <string name="presence_this_phone">%1$s (aquest mòbil)</string>
     <string name="presence_phone_home">A casa · última notícia %1$s</string>
     <string name="presence_phone_away">Fora · última notícia %1$s</string>
@@ -27,4 +27,9 @@
     <string name="presence_error_location">No s\'ha trobat una ubicació prou precisa. Comprova que la ubicació estigui activada i torna-ho a provar a prop d\'una finestra.</string>
     <string name="presence_error_save">No s\'ha pogut desar el mòbil</string>
     <string name="presence_error_geofence">Ara Android no pot vigilar casa teva. Comprova que la ubicació i la seva precisió (cerca de Wi-Fi) estiguin activades.</string>
+    <string name="presence_point_title">On és casa teva?</string>
+    <string name="presence_point_text">Mou el mapa fins que la marca quedi sobre casa teva. Dins del cercle, el mòbil compta com a casa.</string>
+    <string name="presence_point_save">Desar</string>
+    <string name="presence_point_show">Veure o moure la casa</string>
+    <string name="presence_point_saved">Casa canviada de lloc</string>
 </resources>

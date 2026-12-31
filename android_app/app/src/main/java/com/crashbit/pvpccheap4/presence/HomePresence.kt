@@ -6,6 +6,7 @@ import android.app.ActivityManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.location.Location
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
@@ -70,11 +71,17 @@ class HomePresence @Inject constructor(
 ) {
     companion object {
         private const val TAG = "HomePresence"
+        /** Whether the phone is in the circle; null when the position is too vague to tell */
+        internal fun isInside(meters: Float, accuracy: Float): Boolean? = when {
+            meters + accuracy <= RADIUS_METERS -> true
+            meters - accuracy > RADIUS_METERS -> false
+            else -> null
+        }
+
         /** The only one until 1.5; now each home has its own */
         private const val OLD_GEOFENCE_ID = "home"
         /** Android does not tell smaller circles reliably (Wi-Fi positioning) */
-        private const val RADIUS_METERS = 150f
-        private const val MAX_ACCURACY_METERS = 100f
+        const val RADIUS_METERS = 150f
         /** Lets Android group the checks, to save battery */
         private const val RESPONSIVENESS_MS = 60_000
 
@@ -118,11 +125,10 @@ class HomePresence @Inject constructor(
         Result.fromException(e)
     }
 
-    /** Registers this phone in the home, which is where it is now */
+    /** Where the phone is now: the point proposed for the home */
     @SuppressLint("MissingPermission") // checked by hasPermissions
-    suspend fun enable(homeId: Int): Result<Unit> {
+    suspend fun locate(): Result<Location> {
         if (!hasPermissions(context)) return error(R.string.presence_error_permission)
-        var added: WatchedHome? = null
         return try {
             val location = LocationServices.getFusedLocationProviderClient(context).getCurrentLocation(
                 CurrentLocationRequest.Builder()
@@ -132,16 +138,27 @@ class HomePresence @Inject constructor(
                     .build(),
                 null
             ).await()
-            if (location == null || location.accuracy > MAX_ACCURACY_METERS) {
-                return error(R.string.presence_error_location)
-            }
+            location?.let { Result.Success(it) } ?: error(R.string.presence_error_location)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not get the position", e)
+            error(R.string.presence_error_location)
+        }
+    }
+
+    /** Registers this phone in the home at that point */
+    suspend fun enable(homeId: Int, latitude: Double, longitude: Double, atHome: Boolean): Result<Unit> {
+        if (!hasPermissions(context)) return error(R.string.presence_error_permission)
+        var added: WatchedHome? = null
+        return try {
             val userName = tokenManager.userName.first() ?: return error(R.string.presence_error_save)
-            val home = WatchedHome(homeId, UUID.randomUUID().toString(), location.latitude, location.longitude, userName)
+            val home = WatchedHome(homeId, UUID.randomUUID().toString(), latitude, longitude, userName)
             // One the server no longer has: it was removed from another phone
             store.all().filter { it.homeId == homeId }.forEach { stopWatching(it) }
             store.add(home)
             added = home
-            val response = apiService.registerPhone(home.installationId, homeId, RegisterPhoneRequest(phoneName(), atHome = true))
+            val response = apiService.registerPhone(home.installationId, homeId, RegisterPhoneRequest(phoneName(), atHome))
             if (!response.isSuccessful) {
                 store.remove(home.installationId)
                 return error(R.string.presence_error_save, response.code())
@@ -156,6 +173,23 @@ class HomePresence @Inject constructor(
             Log.w(TAG, "Could not watch home", e)
             added?.let { disable(it) }
             if (Result.isConnectionException(e)) Result.connectionError() else error(R.string.presence_error_geofence)
+        }
+    }
+
+    /** Corrects where the home is for this phone */
+    suspend fun move(home: WatchedHome, latitude: Double, longitude: Double): Result<Unit> {
+        val moved = home.copy(latitude = latitude, longitude = longitude)
+        return try {
+            watch(moved) // same id: takes the place of the old one, and says at once on which side it is
+            store.remove(home.installationId)
+            store.add(moved)
+            reportPosition()
+            Result.Success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not move the home", e)
+            error(R.string.presence_error_geofence)
         }
     }
 
@@ -191,7 +225,7 @@ class HomePresence @Inject constructor(
 
     /**
      * Sets the geofences again: Android forgets them when the phone restarts or the location is
-     * switched off. It answers with where the phone is now, which also corrects the server.
+     * switched off. Then it tells the server where the phone is, in case a crossing was missed.
      */
     suspend fun refresh() {
         // Session closed (e.g. the password was changed on another phone): wait for the login
@@ -212,6 +246,32 @@ class HomePresence @Inject constructor(
                     Log.w(TAG, "Could not set the geofence again", e) // location off: next time
                 }
             }
+        }
+        if (hasPermissions(context)) reportPosition()
+    }
+
+    @SuppressLint("MissingPermission") // the caller checks hasPermissions
+    private suspend fun reportPosition() {
+        val homes = store.all().ifEmpty { return }
+        val location = try {
+            LocationServices.getFusedLocationProviderClient(context).getCurrentLocation(
+                CurrentLocationRequest.Builder()
+                    .setPriority(Priority.PRIORITY_BALANCED_POWER_ACCURACY)
+                    .setMaxUpdateAgeMillis(60_000)
+                    .setDurationMillis(30_000)
+                    .build(),
+                null
+            ).await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not get the position", e)
+            null
+        } ?: return
+        homes.forEach { home ->
+            val meters = FloatArray(1)
+            Location.distanceBetween(home.latitude, home.longitude, location.latitude, location.longitude, meters)
+            isInside(meters[0], location.accuracy)?.let { report(home.installationId, it) }
         }
     }
 
