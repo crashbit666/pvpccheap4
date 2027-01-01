@@ -154,13 +154,11 @@ kotlin {
     }
 }
 
-// A bundle for Google Play must carry the real AdMob ids, never Google's sample ones
-val admobAppIdForRelease = providers.gradleProperty("admobAppId").get() + " " +
-    providers.gradleProperty("admobBannerId").get()
-tasks.matching { it.name.startsWith("bundle") && it.name.endsWith("Release") }.configureEach {
-    doFirst {
-        check("ca-app-pub-3940256099942544" !in admobAppIdForRelease) {
-            "gradle.properties still has Google's sample AdMob ids: set admobAppId and admobBannerId"
-        }
+// A bundle for Google Play must carry the real AdMob ids, never Google's sample ones.
+// Checked while configuring, so it also works with the configuration cache.
+if (gradle.startParameter.taskNames.any { "bundle" in it && "Release" in it }) {
+    val ids = providers.gradleProperty("admobAppId").get() + " " + providers.gradleProperty("admobBannerId").get()
+    check("ca-app-pub-3940256099942544" !in ids) {
+        "gradle.properties still has Google's sample AdMob ids: set admobAppId and admobBannerId"
     }
 }
