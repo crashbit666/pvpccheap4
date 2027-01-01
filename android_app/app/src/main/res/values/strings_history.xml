@@ -19,7 +19,6 @@
     <string name="history_events_title">What the rules did</string>
     <string name="history_event_on">Switched on by “%1$s”</string>
     <string name="history_event_off">Switched off by “%1$s”</string>
-    <string name="history_event_failed">“%1$s” could not switch it</string>
     <plurals name="history_hours_on">
         <item quantity="one">%1$d hour on</item>
         <item quantity="other">%1$d hours on</item>
@@ -36,4 +35,18 @@
     <string name="history_state_done">Already finished</string>
     <string name="history_state_off">Off</string>
     <string name="history_state_away">Paused: nobody home</string>
+    <string name="history_failed_on">Couldn\'t turn it on («%1$s»)</string>
+    <string name="history_failed_off">Couldn\'t turn it off («%1$s»)</string>
+    <string name="history_reason_no_answer">The plug didn\'t answer in time.</string>
+    <string name="history_reason_connection">Couldn\'t reach the plug\'s service.</string>
+    <string name="history_reason_access">The integration lost access: connect it again.</string>
+    <string name="history_reason_other">Error: %1$s</string>
+    <plurals name="history_tries">
+        <item quantity="one">Tried once.</item>
+        <item quantity="other">Tried %1$d times.</item>
+    </plurals>
+    <plurals name="history_recovered">
+        <item quantity="one">Once it didn\'t answer at first; trying again worked.</item>
+        <item quantity="other">%1$d times it didn\'t answer at first; trying again worked.</item>
+    </plurals>
 </resources>

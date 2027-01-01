@@ -19,7 +19,6 @@
     <string name="history_events_title">Què han fet les regles</string>
     <string name="history_event_on">Encès per «%1$s»</string>
     <string name="history_event_off">Apagat per «%1$s»</string>
-    <string name="history_event_failed">«%1$s» no ha pogut canviar-lo</string>
     <plurals name="history_hours_on">
         <item quantity="one">%1$d hora encès</item>
         <item quantity="many">%1$d hores encès</item>
@@ -37,4 +36,20 @@
     <string name="history_state_done">Ja havia acabat</string>
     <string name="history_state_off">Apagat</string>
     <string name="history_state_away">En pausa: ningú a casa</string>
+    <string name="history_failed_on">No s\'ha pogut encendre («%1$s»)</string>
+    <string name="history_failed_off">No s\'ha pogut apagar («%1$s»)</string>
+    <string name="history_reason_no_answer">L\'endoll no ha respost a temps.</string>
+    <string name="history_reason_connection">No s\'ha pogut connectar amb el servei de l\'endoll.</string>
+    <string name="history_reason_access">La integració ha perdut l\'accés: torna-la a connectar.</string>
+    <string name="history_reason_other">Error: %1$s</string>
+    <plurals name="history_tries">
+        <item quantity="one">Provat un cop.</item>
+        <item quantity="many">Provat %1$d cops.</item>
+        <item quantity="other">Provat %1$d cops.</item>
+    </plurals>
+    <plurals name="history_recovered">
+        <item quantity="one">Un cop no ha respost al primer intent; tornant-ho a provar ha funcionat.</item>
+        <item quantity="many">%1$d cops no ha respost al primer intent; tornant-ho a provar ha funcionat.</item>
+        <item quantity="other">%1$d cops no ha respost al primer intent; tornant-ho a provar ha funcionat.</item>
+    </plurals>
 </resources>

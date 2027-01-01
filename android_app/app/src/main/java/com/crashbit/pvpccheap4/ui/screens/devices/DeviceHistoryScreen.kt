@@ -253,7 +253,9 @@ private fun HistoryContent(history: DeviceHistory, date: LocalDate) {
 
     if (history.events.isNotEmpty()) {
         ChartCard(stringResource(R.string.history_events_title)) {
-            groupEvents(history.events).forEach { (e, last) ->
+            historyRows(history.events).forEach { row ->
+                val e = row.first
+                val last = row.last
                 Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
                     val from = e.at.substring(11, 16)
                     Text(
@@ -264,11 +266,13 @@ private fun HistoryContent(history: DeviceHistory, date: LocalDate) {
                         modifier = Modifier.width(104.dp)
                     )
                     Column(Modifier.weight(1f)) {
+                        val on = e.action == "turn_on"
                         Text(
                             stringResource(
                                 when {
-                                    !e.success -> R.string.history_event_failed
-                                    e.action == "turn_on" -> R.string.history_event_on
+                                    !e.success && on -> R.string.history_failed_on
+                                    !e.success -> R.string.history_failed_off
+                                    on -> R.string.history_event_on
                                     else -> R.string.history_event_off
                                 },
                                 e.ruleName
@@ -276,8 +280,27 @@ private fun HistoryContent(history: DeviceHistory, date: LocalDate) {
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (e.success) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error
                         )
-                        e.error?.let {
-                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        if (!e.success) {
+                            val reason = when (failureReason(e.error)) {
+                                FailureReason.NO_ANSWER -> stringResource(R.string.history_reason_no_answer)
+                                FailureReason.CONNECTION -> stringResource(R.string.history_reason_connection)
+                                FailureReason.ACCESS -> stringResource(R.string.history_reason_access)
+                                FailureReason.OTHER -> e.error?.let { stringResource(R.string.history_reason_other, it) }
+                            }
+                            val tries = if (row.tries > 1) {
+                                pluralStringResource(R.plurals.history_tries, row.tries, row.tries)
+                            } else {
+                                null
+                            }
+                            listOfNotNull(reason, tries).joinToString(" ").takeIf { it.isNotEmpty() }?.let {
+                                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                            }
+                        } else if (row.recovered > 0) {
+                            Text(
+                                pluralStringResource(R.plurals.history_recovered, row.recovered, row.recovered),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
@@ -358,22 +381,6 @@ private fun ChartCard(title: String, content: @Composable () -> Unit) {
             content()
         }
     }
-}
-
-/**
- * The engine repeats its command every hour, so runs of the same result
- * are shown once: (first event, last one of the run or null when alone)
- */
-private fun groupEvents(events: List<HistoryEvent>): List<Pair<HistoryEvent, HistoryEvent?>> {
-    val runs = mutableListOf<MutableList<HistoryEvent>>()
-    for (e in events) {
-        val run = runs.lastOrNull()?.takeIf { r ->
-            val first = r.first()
-            first.action == e.action && first.ruleName == e.ruleName && first.success == e.success && e.success
-        }
-        if (run != null) run += e else runs += mutableListOf(e)
-    }
-    return runs.map { it.first() to it.drop(1).lastOrNull() }
 }
 
 private fun capitalized(text: String) = text.replaceFirstChar { it.titlecase(Locale.getDefault()) }

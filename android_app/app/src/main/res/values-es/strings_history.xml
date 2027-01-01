@@ -19,7 +19,6 @@
     <string name="history_events_title">Qué han hecho las reglas</string>
     <string name="history_event_on">Encendido por «%1$s»</string>
     <string name="history_event_off">Apagado por «%1$s»</string>
-    <string name="history_event_failed">«%1$s» no ha podido cambiarlo</string>
     <plurals name="history_hours_on">
         <item quantity="one">%1$d hora encendido</item>
         <item quantity="many">%1$d horas encendido</item>
@@ -37,4 +36,20 @@
     <string name="history_state_done">Ya había terminado</string>
     <string name="history_state_off">Apagado</string>
     <string name="history_state_away">En pausa: nadie en casa</string>
+    <string name="history_failed_on">No se ha podido encender («%1$s»)</string>
+    <string name="history_failed_off">No se ha podido apagar («%1$s»)</string>
+    <string name="history_reason_no_answer">El enchufe no ha respondido a tiempo.</string>
+    <string name="history_reason_connection">No se ha podido conectar con el servicio del enchufe.</string>
+    <string name="history_reason_access">La integración ha perdido el acceso: vuelve a conectarla.</string>
+    <string name="history_reason_other">Error: %1$s</string>
+    <plurals name="history_tries">
+        <item quantity="one">Probado una vez.</item>
+        <item quantity="many">Probado %1$d veces.</item>
+        <item quantity="other">Probado %1$d veces.</item>
+    </plurals>
+    <plurals name="history_recovered">
+        <item quantity="one">Una vez no ha respondido al primer intento; al volver a probar ha funcionado.</item>
+        <item quantity="many">%1$d veces no ha respondido al primer intento; al volver a probar ha funcionado.</item>
+        <item quantity="other">%1$d veces no ha respondido al primer intento; al volver a probar ha funcionado.</item>
+    </plurals>
 </resources>

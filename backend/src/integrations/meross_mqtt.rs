@@ -3,15 +3,19 @@
 //! Meross devices use MQTT for real-time control and state queries.
 //! This module implements the Meross-specific MQTT protocol.
 
-use super::mqtt::{MqttConfig, MqttConnection};
+use super::mqtt::{MqttConfig, MqttConnection, MqttError};
 use super::{DeviceActionResult, DeviceState, ProviderError};
-use log::{debug, error, info};
+use log::{debug, error, info, warn};
 use rand::RngExt;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::sync::Mutex;
+
+/// How long each try waits for the plug to answer. A healthy plug answers in
+/// about a second; the second try gets the usual wait.
+const ANSWER_WAIT_SECS: [u64; 2] = [5, 10];
 
 /// Meross message header
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -282,20 +286,39 @@ impl MerossMqttClient {
                 "Not connected to MQTT".to_string(),
             ))?;
 
-        let message = self.build_message(namespace, method, payload);
         let topic = Self::build_device_topic(device_uuid);
-        let response_filter = &message.header.message_id;
-
-        let json = serde_json::to_vec(&message)
-            .map_err(|e| ProviderError::Unknown(format!("Failed to serialize message: {}", e)))?;
-
-        debug!("Sending MQTT command to {}: {:?}", topic, message);
-
         let conn = connection.lock().await;
-        let response = conn
-            .request(&topic, &json, response_filter, 10)
-            .await
-            .map_err(|e| ProviderError::ConnectionError(e.to_string()))?;
+
+        // Some plugs (seen on the mss315, hardware 9) now and then let one
+        // message go unanswered and answer the next at once: ask again before
+        // giving up. Every command says the state it wants, so repeating it is safe.
+        let mut response = None;
+        for (attempt, wait_secs) in ANSWER_WAIT_SECS.iter().enumerate() {
+            let message = self.build_message(namespace, method, payload.clone());
+            let json = serde_json::to_vec(&message).map_err(|e| {
+                ProviderError::Unknown(format!("Failed to serialize message: {}", e))
+            })?;
+            debug!("Sending MQTT command to {}: {:?}", topic, message);
+
+            match conn
+                .request(&topic, &json, &message.header.message_id, *wait_secs)
+                .await
+            {
+                Ok(answer) => {
+                    response = Some(answer);
+                    break;
+                }
+                Err(MqttError::Timeout) if attempt + 1 < ANSWER_WAIT_SECS.len() => {
+                    warn!(
+                        "Meross device {} did not answer {} in {} s, asking again",
+                        device_uuid, namespace, wait_secs
+                    );
+                }
+                Err(e) => return Err(ProviderError::ConnectionError(e.to_string())),
+            }
+        }
+        let response = response
+            .ok_or_else(|| ProviderError::ConnectionError(MqttError::Timeout.to_string()))?;
 
         let response_msg: MerossMessage = response
             .parse_json()
