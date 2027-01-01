@@ -73,9 +73,9 @@
     <string name="account_plan_per_year">%1$s/any</string>
     <string name="account_plan_premium">Pla prèmium</string>
     <string name="account_plan_free">Pla gratuït</string>
-    <string name="account_plan_premium_renews">Regles il·limitades i regles amb paraules. Es renova el %1$s; ho pots cancel·lar a Google Play.</string>
-    <string name="account_plan_premium_text">Regles il·limitades i regles amb paraules.</string>
-    <string name="account_plan_free_text">Fins a %1$d regles. Amb el pla prèmium en tindràs tantes com vulguis i podràs escriure-les amb paraules.</string>
+    <string name="account_plan_premium_renews">Regles il·limitades, regles amb paraules i sense anuncis. Es renova el %1$s; ho pots cancel·lar a Google Play.</string>
+    <string name="account_plan_premium_text">Regles il·limitades, regles amb paraules i sense anuncis.</string>
+    <string name="account_plan_free_text">Fins a %1$d regles, amb anuncis. Amb el pla prèmium en tindràs tantes com vulguis, podràs escriure-les amb paraules i no veuràs anuncis.</string>
     <string name="account_purchases_unavailable">Les compres encara no estan disponibles. Instal·la l\'app des de Google Play.</string>
     <string name="account_restore_purchases">Restaurar les compres</string>
 
@@ -161,4 +161,6 @@
     <string name="account_session_expired_title">Sessió caducada</string>
     <string name="account_session_expired_text">Torna a iniciar la sessió a PVPC Cheap. Fins llavors l\'app no et pot avisar d\'endolls que fallen ni dir al servidor si hi ha algú a casa.</string>
     <string name="account_error_too_many">Massa intents. Espera uns minuts i torna-ho a provar.</string>
+    <string name="account_ad_privacy">Privadesa dels anuncis</string>
+    <string name="account_ad_privacy_text">Canvia el que vas respondre sobre els anuncis personalitzats.</string>
 </resources>

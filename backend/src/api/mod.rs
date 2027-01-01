@@ -20,6 +20,7 @@ pub fn config(cfg: &mut web::ServiceConfig) {
     cfg.service(legal::privacy)
         .service(legal::terms)
         .service(legal::delete_account)
+        .service(legal::app_ads)
         .service(account_pages::verify_email)
         .service(account_pages::reset_password_form)
         .service(account_pages::reset_password);

@@ -73,9 +73,9 @@
     <string name="account_plan_per_year">%1$s/year</string>
     <string name="account_plan_premium">Premium plan</string>
     <string name="account_plan_free">Free plan</string>
-    <string name="account_plan_premium_renews">Unlimited rules and rules in plain words. Renews on %1$s; you can cancel it on Google Play.</string>
-    <string name="account_plan_premium_text">Unlimited rules and rules in plain words.</string>
-    <string name="account_plan_free_text">Up to %1$d rules. With the premium plan you can have as many as you want and write them in plain words.</string>
+    <string name="account_plan_premium_renews">Unlimited rules, rules in plain words and no ads. Renews on %1$s; you can cancel it in Google Play.</string>
+    <string name="account_plan_premium_text">Unlimited rules, rules in plain words and no ads.</string>
+    <string name="account_plan_free_text">Up to %1$d rules, with ads. With the premium plan you get as many rules as you want, you can write them in plain words and the ads go away.</string>
     <string name="account_purchases_unavailable">Purchases aren\'t available yet. Install the app from Google Play.</string>
     <string name="account_restore_purchases">Restore purchases</string>
 
@@ -161,4 +161,6 @@
     <string name="account_session_expired_title">Session expired</string>
     <string name="account_session_expired_text">Log in again in PVPC Cheap. Until you do, the app can\'t warn you about plugs that fail or tell the server whether someone is home.</string>
     <string name="account_error_too_many">Too many attempts. Wait a few minutes and try again.</string>
+    <string name="account_ad_privacy">Ad privacy</string>
+    <string name="account_ad_privacy_text">Change what you answered about personalised ads.</string>
 </resources>

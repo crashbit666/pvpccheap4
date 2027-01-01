@@ -127,6 +127,16 @@ pub async fn delete_account(req: HttpRequest) -> impl Responder {
     )
 }
 
+/// Who may sell ads for the app (IAB app-ads.txt). AdMob reads it from the
+/// developer website given in Google Play; the line is the one AdMob shows for
+/// the account, and the publisher id is public.
+#[get("/app-ads.txt")]
+pub async fn app_ads() -> impl Responder {
+    HttpResponse::Ok()
+        .content_type("text/plain; charset=utf-8")
+        .body("google.com, pub-3264719690074346, DIRECT, f08c47fec0942fa0\n")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

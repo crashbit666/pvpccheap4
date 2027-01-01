@@ -1,5 +1,7 @@
 package com.crashbit.pvpccheap4.ui.screens.devices
 
+import com.crashbit.pvpccheap4.ads.AdBanner
+import com.crashbit.pvpccheap4.ads.AdsViewModel
 import com.crashbit.pvpccheap4.ui.screens.homes.HomeTitle
 import com.crashbit.pvpccheap4.R
 import com.crashbit.pvpccheap4.ui.theme.statusColors
@@ -194,8 +196,10 @@ fun DevicesScreen(
                     onRetry = { viewModel.refresh() }
                 )
             } else {
+                val showAds by hiltViewModel<AdsViewModel>().ads.showAds.collectAsStateWithLifecycle()
                 LazyColumn(
-                    contentPadding = PaddingValues(16.dp),
+                    // Room under the last row so the "+" button never covers it
+                    contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 88.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     // A provider down for everyone explains the failures below
@@ -209,6 +213,9 @@ fun DevicesScreen(
                     uiState.savings?.let { savings ->
                         item { SavingsCard(savings, uiState.savingsPeriod, viewModel::setSavingsPeriod) }
                     }
+
+                    // Below the summary and away from the switches of the plugs
+                    if (showAds) item(key = "ad") { AdBanner(horizontalMarginDp = 32) }
 
                     // Integrations section
                     if (integrations.isNotEmpty()) {

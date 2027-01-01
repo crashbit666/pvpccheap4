@@ -1,5 +1,7 @@
 package com.crashbit.pvpccheap4.ui.screens.account
 
+import android.app.Activity
+import com.crashbit.pvpccheap4.ads.AdsViewModel
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
@@ -74,8 +76,10 @@ fun AccountMenuScreen(
     onOpen: (AccountSection) -> Unit,
     onLogout: () -> Unit,
     viewModel: AccountViewModel = hiltViewModel(),
-    homesViewModel: HomesViewModel = hiltViewModel()
+    homesViewModel: HomesViewModel = hiltViewModel(),
+    adsViewModel: AdsViewModel = hiltViewModel()
 ) {
+    val adPrivacyOptions by adsViewModel.ads.privacyOptionsRequired.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val userName by viewModel.userName.collectAsStateWithLifecycle(initialValue = null)
     val homes by homesViewModel.homes.collectAsStateWithLifecycle()
@@ -165,6 +169,17 @@ fun AccountMenuScreen(
                 HorizontalDivider()
                 MenuRow(AccountSection.LEGAL, null, onOpen)
                 HorizontalDivider()
+                // Where the law asks for it: change the answer given about ads
+                if (adPrivacyOptions) {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.account_ad_privacy)) },
+                        supportingContent = { Text(stringResource(R.string.account_ad_privacy_text)) },
+                        leadingContent = { Icon(painterResource(R.drawable.ic_lock), contentDescription = null) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier.clickable { (context as? Activity)?.let(adsViewModel.ads::showPrivacyOptions) }
+                    )
+                    HorizontalDivider()
+                }
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.account_logout)) },
                     leadingContent = { Icon(painterResource(R.drawable.ic_logout), contentDescription = null) },

@@ -18,10 +18,17 @@ android {
         applicationId = "com.crashbit.pvpccheap4"
         minSdk = 34
         targetSdk = 37
-        versionCode = 13
-        versionName = "1.8.1"
+        versionCode = 14
+        versionName = "1.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // AdMob ids of the published app, from gradle.properties (they are public:
+        // they travel inside the app)
+        val admobAppId = providers.gradleProperty("admobAppId").get()
+        manifestPlaceholders["admobAppId"] = admobAppId
+        buildConfigField("String", "ADMOB_APP_ID", "\"$admobAppId\"")
+        buildConfigField("String", "ADMOB_BANNER_ID", "\"${providers.gradleProperty("admobBannerId").get()}\"")
     }
 
     // Release key from android_app/keystore.properties (not in git). Without it,
@@ -42,6 +49,10 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            // Google's sample ids: test builds never show or click real ads
+            manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
+            buildConfigField("String", "ADMOB_APP_ID", "\"ca-app-pub-3940256099942544~3347511713\"")
+            buildConfigField("String", "ADMOB_BANNER_ID", "\"ca-app-pub-3940256099942544/9214589741\"")
         }
         release {
             signingConfig = releaseSigning
@@ -125,6 +136,7 @@ dependencies {
     implementation(libs.glance.material3)
     implementation(libs.billing.ktx)
     implementation(libs.play.services.location)
+    implementation(libs.ads.mobile.sdk)
 
     // Testing
     testImplementation(libs.junit)
@@ -139,5 +151,16 @@ dependencies {
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
+// A bundle for Google Play must carry the real AdMob ids, never Google's sample ones
+val admobAppIdForRelease = providers.gradleProperty("admobAppId").get() + " " +
+    providers.gradleProperty("admobBannerId").get()
+tasks.matching { it.name.startsWith("bundle") && it.name.endsWith("Release") }.configureEach {
+    doFirst {
+        check("ca-app-pub-3940256099942544" !in admobAppIdForRelease) {
+            "gradle.properties still has Google's sample AdMob ids: set admobAppId and admobBannerId"
+        }
     }
 }

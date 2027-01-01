@@ -73,9 +73,9 @@
     <string name="account_plan_per_year">%1$s/año</string>
     <string name="account_plan_premium">Plan prémium</string>
     <string name="account_plan_free">Plan gratuito</string>
-    <string name="account_plan_premium_renews">Reglas ilimitadas y reglas con palabras. Se renueva el %1$s; puedes cancelarlo en Google Play.</string>
-    <string name="account_plan_premium_text">Reglas ilimitadas y reglas con palabras.</string>
-    <string name="account_plan_free_text">Hasta %1$d reglas. Con el plan prémium tendrás todas las que quieras y podrás escribirlas con palabras.</string>
+    <string name="account_plan_premium_renews">Reglas ilimitadas, reglas con palabras y sin anuncios. Se renueva el %1$s; puedes cancelarlo en Google Play.</string>
+    <string name="account_plan_premium_text">Reglas ilimitadas, reglas con palabras y sin anuncios.</string>
+    <string name="account_plan_free_text">Hasta %1$d reglas, con anuncios. Con el plan premium tendrás tantas como quieras, podrás escribirlas con palabras y no verás anuncios.</string>
     <string name="account_purchases_unavailable">Las compras todavía no están disponibles. Instala la app desde Google Play.</string>
     <string name="account_restore_purchases">Restaurar las compras</string>
 
@@ -161,4 +161,6 @@
     <string name="account_session_expired_title">Sesión caducada</string>
     <string name="account_session_expired_text">Vuelve a iniciar sesión en PVPC Cheap. Hasta entonces la app no puede avisarte de enchufes que fallan ni decir al servidor si hay alguien en casa.</string>
     <string name="account_error_too_many">Demasiados intentos. Espera unos minutos y vuelve a probar.</string>
+    <string name="account_ad_privacy">Privacidad de los anuncios</string>
+    <string name="account_ad_privacy_text">Cambia lo que respondiste sobre los anuncios personalizados.</string>
 </resources>

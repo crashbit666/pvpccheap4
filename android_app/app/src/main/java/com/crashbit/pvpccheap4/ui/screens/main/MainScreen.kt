@@ -1,10 +1,12 @@
 package com.crashbit.pvpccheap4.ui.screens.main
 
 import android.Manifest
+import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
@@ -22,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -30,6 +33,8 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.crashbit.pvpccheap4.R
+import com.crashbit.pvpccheap4.ads.AdBanner
+import com.crashbit.pvpccheap4.ads.AdsViewModel
 import com.crashbit.pvpccheap4.alerts.AlertsWorker
 import com.crashbit.pvpccheap4.presence.PresenceRefreshWorker
 import com.crashbit.pvpccheap4.ui.screens.account.AccountMenuScreen
@@ -95,7 +100,8 @@ sealed class BottomNavItem(
 
 @Composable
 fun MainScreen(
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    adsViewModel: AdsViewModel = hiltViewModel()
 ) {
     val backStack = rememberNavBackStack(DevicesKey)
     val items = listOf(
@@ -114,6 +120,7 @@ fun MainScreen(
         ActivityResultContracts.RequestPermission()
     ) { }
     LaunchedEffect(Unit) {
+        (context as? Activity)?.let(adsViewModel.ads::start)
         AlertsWorker.schedule(context)
         PresenceRefreshWorker.refreshNow(context)
         if (!AlertsWorker.canNotify(context)) {
@@ -123,7 +130,13 @@ fun MainScreen(
 
     Scaffold(
         bottomBar = {
-            BottomNavigationBar(backStack = backStack, items = items)
+            Column {
+                // Ads only on the two screens that are just for looking: nothing to tap
+                // by mistake next to them, and never on a form
+                val top = backStack.lastOrNull()
+                if (top == PricesKey || top == ScheduleKey) AdBanner()
+                BottomNavigationBar(backStack = backStack, items = items)
+            }
         }
     ) { innerPadding ->
         NavDisplay(
