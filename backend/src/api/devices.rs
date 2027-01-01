@@ -6,6 +6,7 @@ use crate::{
     services::{
         credentials,
         homes::{HomeAccess, access, default_home},
+        live_state::LiveState,
         power_monitor,
         schedule_computation::ScheduleComputationService,
     },
@@ -63,13 +64,16 @@ pub struct UpdateDeviceRequest {
     pub home_id: Option<i32>,
 }
 
+/// How long the list waits for states being read in the background
+const FRESH_STATE_WAIT: std::time::Duration = std::time::Duration::from_millis(1500);
+
 /// List all the devices of the home
 /// Query params:
 ///   - refresh: if true, fetch real device states from providers (slower but accurate)
 #[get("")]
 pub async fn list_devices(
     pool: web::Data<DbPool>,
-    registry: web::Data<ProviderRegistry>,
+    live: web::Data<LiveState>,
     home: HomeAccess,
     query: web::Query<ListDevicesQuery>,
 ) -> impl Responder {
@@ -95,6 +99,21 @@ pub async fn list_devices(
         return HttpResponse::Ok().json(Vec::<DeviceResponse>::new());
     }
 
+    // The devices are never asked from here: a plug that is off the network
+    // takes seconds to give up on. The states are kept fresh in the background
+    // and this waits only the moment a healthy home needs to answer.
+    if query.refresh {
+        drop(conn);
+        live.clone()
+            .into_inner()
+            .refresh(&integrations, FRESH_STATE_WAIT)
+            .await;
+        conn = match pool.get() {
+            Ok(c) => c,
+            Err(_) => return HttpResponse::InternalServerError().body("Database connection error"),
+        };
+    }
+
     let user_integration_ids: Vec<i32> = integrations.iter().map(|i| i.id).collect();
 
     // Get all devices for these integrations with provider names
@@ -110,101 +129,6 @@ pub async fn list_devices(
         Err(_) => return HttpResponse::InternalServerError().body("Error fetching devices"),
     };
 
-    // If refresh requested, fetch real states from providers
-    if query.refresh && !results.is_empty() {
-        let mut response: Vec<DeviceResponse> = Vec::new();
-
-        // Group devices by integration for efficient querying
-        for integration in &integrations {
-            let provider = match registry.get(&integration.provider_name) {
-                Some(p) => p,
-                None => continue,
-            };
-
-            let credentials: serde_json::Value =
-                match credentials::decrypt(&integration.credentials_json) {
-                    Ok(c) => c,
-                    Err(_) => continue,
-                };
-
-            // Try to get session, but don't fail if authentication fails
-            let session = match provider.login(&credentials).await {
-                Ok(s) => s,
-                Err(e) => {
-                    log::warn!(
-                        "Failed to authenticate for refresh on integration {}: {}",
-                        integration.id,
-                        e
-                    );
-                    // Return cached states for this integration's devices
-                    for (device, provider_name) in &results {
-                        if device.integration_id == integration.id {
-                            response.push(DeviceResponse {
-                                id: device.id,
-                                integration_id: device.integration_id,
-                                external_id: device.external_id.clone(),
-                                name: device.name.clone(),
-                                device_type: device.device_type.clone(),
-                                is_managed: device.is_managed,
-                                provider_name: provider_name.clone(),
-                                is_on: device.is_on,
-                                power_watts: device.power_watts,
-                                measures_power: device.measures_power == Some(true),
-                                reachable: Some(false),
-                            });
-                        }
-                    }
-                    continue;
-                }
-            };
-
-            // Query state for each device in this integration
-            for (device, provider_name) in &results {
-                if device.integration_id != integration.id {
-                    continue;
-                }
-
-                let (is_on, reachable) = match provider
-                    .get_device_state(&session, &device.external_id)
-                    .await
-                {
-                    Ok(state) => {
-                        // Update cached state in database
-                        let _ = diesel::update(devices::table.filter(devices::id.eq(device.id)))
-                            .set(devices::is_on.eq(state.is_on))
-                            .execute(&mut conn);
-                        (state.is_on, true)
-                    }
-                    Err(e) => {
-                        log::warn!(
-                            "Failed to get state for device {}: {}, using cached",
-                            device.id,
-                            e
-                        );
-                        (device.is_on, false) // Fall back to cached state
-                    }
-                };
-
-                response.push(DeviceResponse {
-                    id: device.id,
-                    integration_id: device.integration_id,
-                    external_id: device.external_id.clone(),
-                    name: device.name.clone(),
-                    device_type: device.device_type.clone(),
-                    is_managed: device.is_managed,
-                    provider_name: provider_name.clone(),
-                    is_on,
-                    power_watts: device.power_watts,
-                    measures_power: device.measures_power == Some(true),
-                    reachable: Some(reachable),
-                });
-            }
-        }
-
-        return HttpResponse::Ok().json(response);
-    }
-
-    // Return cached states (fast path)
     let response: Vec<DeviceResponse> = results
         .into_iter()
         .map(|(device, provider_name)| DeviceResponse {
@@ -215,10 +139,14 @@ pub async fn list_devices(
             device_type: device.device_type,
             is_managed: device.is_managed,
             provider_name,
-            is_on: device.is_on, // Use cached state from database
+            is_on: device.is_on,
             power_watts: device.power_watts,
             measures_power: device.measures_power == Some(true),
-            reachable: None,
+            reachable: if query.refresh {
+                live.reachable(device.id)
+            } else {
+                None
+            },
         })
         .collect();
 
@@ -273,6 +201,9 @@ pub async fn sync_devices(
         Err(_) => return HttpResponse::InternalServerError().body("Invalid stored credentials"),
     };
 
+    // No database connection is held while the provider is called
+    drop(conn);
+
     // First, login to get a fresh token (login() alone would reuse the stored one,
     // so a revoked token could never be replaced from the app)
     let session = match provider.refresh_credentials(&credentials).await {
@@ -293,6 +224,14 @@ pub async fn sync_devices(
         }
     };
 
+    // List devices from the provider
+    let discovered = provider.list_devices(&session).await;
+
+    let mut conn = match pool.get() {
+        Ok(c) => c,
+        Err(_) => return HttpResponse::InternalServerError().body("Database connection error"),
+    };
+
     // Update stored credentials with session data (contains user_id, key, mqtt_domain needed for MQTT)
     let updated_credentials = credentials::encrypt(&session);
     log::info!(
@@ -310,8 +249,7 @@ pub async fn sync_devices(
         Err(e) => log::error!("Failed to update credentials with session data: {}", e),
     }
 
-    // List devices from the provider
-    let discovered = match provider.list_devices(&session).await {
+    let discovered = match discovered {
         Ok(d) => d,
         Err(e) => {
             return HttpResponse::InternalServerError()
@@ -377,6 +315,7 @@ pub async fn sync_devices(
 pub async fn control_device(
     pool: web::Data<DbPool>,
     registry: web::Data<ProviderRegistry>,
+    live: web::Data<LiveState>,
     home: HomeAccess,
     path: web::Path<i32>,
     body: web::Json<DeviceActionRequest>,
@@ -398,6 +337,10 @@ pub async fn control_device(
         Ok(d) => d,
         Err(_) => return HttpResponse::NotFound().body("Device not found"),
     };
+
+    // A plug that does not answer takes seconds to give up on: no database
+    // connection is held meanwhile
+    drop(conn);
 
     // Get provider
     let provider = match registry.get(&integration.provider_name) {
@@ -445,11 +388,13 @@ pub async fn control_device(
         );
         match provider.refresh_credentials(&session).await {
             Ok(new_session) => {
-                let _ = diesel::update(
-                    user_integrations::table.filter(user_integrations::id.eq(integration.id)),
-                )
-                .set(user_integrations::credentials_json.eq(credentials::encrypt(&new_session)))
-                .execute(&mut conn);
+                if let Ok(mut conn) = pool.get() {
+                    let _ = diesel::update(
+                        user_integrations::table.filter(user_integrations::id.eq(integration.id)),
+                    )
+                    .set(user_integrations::credentials_json.eq(credentials::encrypt(&new_session)))
+                    .execute(&mut conn);
+                }
                 result = run(new_session).await;
             }
             Err(e) => log::error!(
@@ -469,9 +414,13 @@ pub async fn control_device(
                     .as_ref()
                     .map(|s| s.is_on)
                     .unwrap_or(turn_on);
-                let _ = diesel::update(devices::table.filter(devices::id.eq(device_id)))
-                    .set(devices::is_on.eq(is_on))
-                    .execute(&mut conn);
+                if let Ok(mut conn) = pool.get() {
+                    let _ = diesel::update(devices::table.filter(devices::id.eq(device_id)))
+                        .set(devices::is_on.eq(is_on))
+                        .execute(&mut conn);
+                }
+                // It just did what it was told
+                live.note_reachable(device_id, true);
                 log::info!("Updated device {} is_on state to {}", device_id, is_on);
             }
             HttpResponse::Ok().json(action_result)
@@ -505,6 +454,7 @@ pub async fn get_device_state(
         Ok(d) => d,
         Err(_) => return HttpResponse::NotFound().body("Device not found"),
     };
+    drop(conn);
 
     let provider = match registry.get(&integration.provider_name) {
         Some(p) => p,
@@ -673,8 +623,14 @@ pub async fn delete_device(
         return response;
     }
 
-    // Don't leave it on if one of its rules switched it on this hour
+    // Don't leave it on if one of its rules switched it on this hour. The
+    // plug may take its time: no database connection is held meanwhile.
+    drop(conn);
     super::rules::release_devices(&pool, &registry, &[device_id]).await;
+    let mut conn = match pool.get() {
+        Ok(c) => c,
+        Err(_) => return HttpResponse::InternalServerError().body("Database connection error"),
+    };
 
     // Delete device
     match diesel::delete(devices::table.filter(devices::id.eq(device_id))).execute(&mut conn) {
@@ -686,6 +642,213 @@ pub async fn delete_device(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A plug that answers at once and one that never does
+    struct TwoPlugs {
+        ok_is_on: std::sync::atomic::AtomicBool,
+    }
+
+    #[async_trait::async_trait]
+    impl crate::integrations::SmartHomeProvider for TwoPlugs {
+        fn provider_name(&self) -> &'static str {
+            "fake"
+        }
+        fn display_name(&self) -> &'static str {
+            "Fake"
+        }
+        async fn login(
+            &self,
+            credentials: &serde_json::Value,
+        ) -> Result<serde_json::Value, ProviderError> {
+            Ok(credentials.clone())
+        }
+        async fn list_devices(
+            &self,
+            _credentials: &serde_json::Value,
+        ) -> Result<Vec<crate::integrations::DiscoveredDevice>, ProviderError> {
+            Ok(Vec::new())
+        }
+        async fn get_device_state(
+            &self,
+            _credentials: &serde_json::Value,
+            external_id: &str,
+        ) -> Result<crate::integrations::DeviceState, ProviderError> {
+            if external_id == "dead" {
+                tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+                return Err(ProviderError::Timeout);
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            Ok(crate::integrations::DeviceState {
+                is_on: self.ok_is_on.load(std::sync::atomic::Ordering::SeqCst),
+                brightness: None,
+                temperature: None,
+                power_consumption_watts: None,
+            })
+        }
+        async fn turn_on(
+            &self,
+            _credentials: &serde_json::Value,
+            _external_id: &str,
+        ) -> Result<crate::integrations::DeviceActionResult, ProviderError> {
+            Err(ProviderError::Timeout)
+        }
+        async fn turn_off(
+            &self,
+            _credentials: &serde_json::Value,
+            _external_id: &str,
+        ) -> Result<crate::integrations::DeviceActionResult, ProviderError> {
+            Err(ProviderError::Timeout)
+        }
+    }
+
+    /// The list never waits for a plug that does not answer, and shows what
+    /// the plugs tell on their own
+    #[actix_web::test]
+    #[ignore = "needs TEST_DATABASE_URL"]
+    async fn test_a_dead_plug_keeps_nobody_waiting() {
+        use crate::integrations::StateEvent;
+        use crate::schema::users;
+        use crate::services::{auth::create_jwt, rule_assistant::DailyLimit};
+        use actix_web::{App, test};
+        use serde_json::{Value, json};
+        use std::sync::{Arc, atomic::Ordering};
+        use std::time::{Duration, Instant};
+
+        let pool = crate::db::init_pool(&std::env::var("TEST_DATABASE_URL").unwrap());
+        let mut conn = pool.get().unwrap();
+        diesel::delete(users::table).execute(&mut conn).unwrap();
+
+        let plugs = Arc::new(TwoPlugs {
+            ok_is_on: std::sync::atomic::AtomicBool::new(true),
+        });
+        let mut registry = ProviderRegistry::new();
+        registry.register(plugs.clone());
+        let live = LiveState::new(pool.clone(), registry.clone());
+        let (events, heard) = tokio::sync::mpsc::unbounded_channel();
+        live.start(heard);
+
+        let app = test::init_service(
+            App::new()
+                .app_data(web::Data::new(pool.clone()))
+                .app_data(web::Data::new(registry))
+                .app_data(web::Data::from(live))
+                .app_data(web::Data::new(DailyLimit::default()))
+                .configure(crate::api::config),
+        )
+        .await;
+        let call = async |method: &str, user: i32, path: &str, body: Value| -> Value {
+            let req = test::TestRequest::default()
+                .method(method.parse().unwrap())
+                .uri(path)
+                .peer_addr("127.0.0.1:1".parse().unwrap())
+                .insert_header((
+                    "Authorization",
+                    format!("Bearer {}", create_jwt(user, 0).unwrap()),
+                ))
+                .set_json(body)
+                .to_request();
+            let response = test::call_service(&app, req).await;
+            assert!(
+                response.status().is_success(),
+                "{} {}",
+                path,
+                response.status()
+            );
+            serde_json::from_slice(&test::read_body(response).await).unwrap_or(Value::Null)
+        };
+        let user = call(
+            "POST",
+            0,
+            "/api/auth/register",
+            json!({"username": "anna", "password": "12345678"}),
+        )
+        .await["id"]
+            .as_i64()
+            .unwrap() as i32;
+        let home = call("GET", user, "/api/homes", json!(null)).await[0]["id"]
+            .as_i64()
+            .unwrap() as i32;
+        let integration: i32 = diesel::insert_into(user_integrations::table)
+            .values((
+                user_integrations::user_id.eq(user),
+                user_integrations::provider_name.eq("fake"),
+                user_integrations::credentials_json.eq(credentials::encrypt(&json!({}))),
+            ))
+            .returning(user_integrations::id)
+            .get_result(&mut conn)
+            .unwrap();
+        for id in ["ok", "dead"] {
+            diesel::insert_into(devices::table)
+                .values((
+                    devices::integration_id.eq(integration),
+                    devices::home_id.eq(home),
+                    devices::external_id.eq(id),
+                    devices::name.eq(id),
+                    devices::device_type.eq("switch"),
+                    devices::is_managed.eq(true),
+                ))
+                .execute(&mut conn)
+                .unwrap();
+        }
+        drop(conn);
+        let by_id = |list: &Value, id: &str| -> Value {
+            list.as_array()
+                .unwrap()
+                .iter()
+                .find(|d| d["external_id"] == id)
+                .unwrap()
+                .clone()
+        };
+
+        // Nobody knows yet which plug is dead: the first look waits its
+        // moment and no more, and already has what the healthy plug said
+        let started = Instant::now();
+        let list = call("GET", user, "/api/devices?refresh=true", json!(null)).await;
+        let took = started.elapsed();
+        assert!(
+            took < Duration::from_millis(2500),
+            "first look took {:?}",
+            took
+        );
+        assert_eq!(by_id(&list, "ok")["is_on"], true);
+        assert_eq!(by_id(&list, "ok")["reachable"], true);
+        assert_eq!(by_id(&list, "dead")["reachable"], Value::Null);
+
+        // Once the dead plug has been given up on, the list says so
+        tokio::time::sleep(Duration::from_millis(2500)).await;
+        let started = Instant::now();
+        let list = call("GET", user, "/api/devices?refresh=true", json!(null)).await;
+        assert!(started.elapsed() < Duration::from_millis(500));
+        assert_eq!(by_id(&list, "dead")["reachable"], false);
+        assert_eq!(by_id(&list, "ok")["reachable"], true);
+
+        // Later looks ask again, and wait only for the plug that answers
+        tokio::time::sleep(Duration::from_secs(9)).await;
+        plugs.ok_is_on.store(false, Ordering::SeqCst);
+        let started = Instant::now();
+        let list = call("GET", user, "/api/devices?refresh=true", json!(null)).await;
+        let took = started.elapsed();
+        assert!(
+            took < Duration::from_millis(800),
+            "later look took {:?}",
+            took
+        );
+        assert_eq!(by_id(&list, "ok")["is_on"], false);
+        assert_eq!(by_id(&list, "dead")["reachable"], false);
+
+        // What a plug tells on its own is there without anybody asking
+        events
+            .send(StateEvent {
+                provider: "fake",
+                external_id: "ok".to_string(),
+                is_on: Some(true),
+                reachable: Some(true),
+            })
+            .unwrap();
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        let list = call("GET", user, "/api/devices", json!(null)).await;
+        assert_eq!(by_id(&list, "ok")["is_on"], true);
+    }
 
     #[test]
     fn test_device_action_request_deserialization() {

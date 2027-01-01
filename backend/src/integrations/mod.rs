@@ -88,6 +88,20 @@ impl std::fmt::Display for ProviderError {
 
 impl std::error::Error for ProviderError {}
 
+/// Something a device told on its own, without being asked
+#[derive(Debug, Clone, PartialEq)]
+pub struct StateEvent {
+    pub provider: &'static str,
+    pub external_id: String,
+    /// The switch, when the event says it
+    pub is_on: Option<bool>,
+    /// Whether the device is on the network, when the event says it
+    pub reachable: Option<bool>,
+}
+
+/// Where providers send what their devices tell
+pub type StateEvents = tokio::sync::mpsc::UnboundedSender<StateEvent>;
+
 /// Main trait for smart home providers
 #[async_trait]
 pub trait SmartHomeProvider: Send + Sync {
@@ -133,6 +147,17 @@ pub trait SmartHomeProvider: Send + Sync {
         external_id: &str,
     ) -> Result<DeviceActionResult, ProviderError>;
 
+    /// The states of several devices of one account in as few calls as the
+    /// provider allows, each with its id. None when the provider has no such
+    /// call: each device is then asked on its own.
+    async fn get_device_states(
+        &self,
+        _credentials: &Value,
+        _external_ids: &[String],
+    ) -> Option<Vec<(String, Result<DeviceState, ProviderError>)>> {
+        None
+    }
+
     /// Whether the device reports the power it draws
     async fn supports_power_reading(
         &self,
@@ -152,6 +177,17 @@ pub trait SmartHomeProvider: Send + Sync {
             "{} does not report its power",
             external_id
         )))
+    }
+
+    /// Whether the provider hears its devices change while `watch` is kept up
+    fn pushes_state(&self) -> bool {
+        false
+    }
+
+    /// Keeps open whatever lets the provider hear the account's devices
+    /// change. Called every minute for each account; cheap when already open.
+    async fn watch(&self, _credentials: &Value) -> Result<(), ProviderError> {
+        Ok(())
     }
 
     /// Get device capabilities
@@ -176,12 +212,17 @@ pub struct ProviderRegistry {
 impl ProviderRegistry {
     /// Create a new registry with all available providers
     pub fn new() -> Self {
+        Self::with_events(None)
+    }
+
+    /// A registry whose providers report what their devices tell on their own
+    pub fn with_events(events: Option<StateEvents>) -> Self {
         let mut registry = Self {
             providers: HashMap::new(),
         };
 
         // Register all available providers
-        registry.register(Arc::new(MerossProvider::new()));
+        registry.register(Arc::new(MerossProvider::with_events(events)));
         registry.register(Arc::new(HomeAssistantProvider::new()));
         registry.register(Arc::new(ShellyProvider::new()));
         // Future: registry.register(Arc::new(TuyaProvider::new()));

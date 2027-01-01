@@ -4,6 +4,7 @@ pub mod bill;
 pub mod credentials;
 pub mod google_play;
 pub mod homes;
+pub mod live_state;
 pub mod mailer;
 pub mod power_monitor;
 pub mod premium;

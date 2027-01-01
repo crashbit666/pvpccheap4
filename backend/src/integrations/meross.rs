@@ -98,6 +98,10 @@ pub struct MerossProvider {
     client: Client,
     /// One open MQTT connection per account, instead of one per command
     connections: Mutex<HashMap<String, (Arc<MerossMqttClient>, Instant)>>,
+    /// One connection attempt per account at a time
+    connecting: Mutex<HashMap<String, Arc<Mutex<()>>>>,
+    /// Where the state changes the plugs push are reported
+    events: Option<super::StateEvents>,
 }
 
 impl Default for MerossProvider {
@@ -108,9 +112,15 @@ impl Default for MerossProvider {
 
 impl MerossProvider {
     pub fn new() -> Self {
+        Self::with_events(None)
+    }
+
+    pub fn with_events(events: Option<super::StateEvents>) -> Self {
         Self {
             client: http_client(),
             connections: Mutex::new(HashMap::new()),
+            connecting: Mutex::new(HashMap::new()),
+            events,
         }
     }
 
@@ -138,19 +148,49 @@ impl MerossProvider {
             });
             (cached, idle)
         };
+        if !idle.is_empty() {
+            let open = self.connections.lock().await;
+            self.connecting
+                .lock()
+                .await
+                .retain(|key, _| *key == account || open.contains_key(key));
+        }
         for client in idle {
             debug!("Closing an idle Meross MQTT connection");
             let _ = client.disconnect().await;
         }
 
-        if let Some(client) = cached {
+        if let Some(client) = cached
+            && client.is_connected().await
+        {
+            return Ok(client);
+        }
+
+        // Several requests that find no connection wait for the same one
+        // instead of opening one each and closing the others' under them
+        let gate = self
+            .connecting
+            .lock()
+            .await
+            .entry(account.clone())
+            .or_default()
+            .clone();
+        let _connecting = gate.lock().await;
+        let opened_meanwhile = self
+            .connections
+            .lock()
+            .await
+            .get(&account)
+            .map(|(client, _)| client.clone());
+        if let Some(client) = opened_meanwhile {
             if client.is_connected().await {
                 return Ok(client);
             }
             debug!("Meross MQTT connection dropped, reconnecting");
         }
 
-        let mut client = MerossMqttClient::from_credentials(credentials)?;
+        let mut client =
+            MerossMqttClient::from_credentials(credentials)?.with_events(self.events.clone());
         client.connect().await?;
         let client = Arc::new(client);
         let previous = self
@@ -622,6 +662,14 @@ impl SmartHomeProvider for MerossProvider {
                 })
             }
         }
+    }
+
+    fn pushes_state(&self) -> bool {
+        self.events.is_some()
+    }
+
+    async fn watch(&self, credentials: &Value) -> Result<(), ProviderError> {
+        self.mqtt(credentials).await.map(|_| ())
     }
 
     fn get_capabilities(&self) -> DeviceCapabilities {

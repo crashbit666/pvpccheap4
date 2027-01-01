@@ -738,7 +738,13 @@ pub async fn update_rule(
     }
 
     if body.is_enabled == Some(false) {
+        // The plug may take its time: no database connection is held meanwhile
+        drop(conn);
         release_device(&pool, &registry, rule_id).await;
+        conn = match pool.get() {
+            Ok(c) => c,
+            Err(_) => return HttpResponse::InternalServerError().body("Database connection error"),
+        };
     }
 
     // Return updated rule
@@ -778,8 +784,14 @@ pub async fn delete_rule(
     }
 
     // Turn the device off first if this rule has it on right now
-    // (the execution log cascades away with the rule)
+    // (the execution log cascades away with the rule). The plug may take its
+    // time: no database connection is held meanwhile.
+    drop(conn);
     release_device(&pool, &registry, rule_id).await;
+    let mut conn = match pool.get() {
+        Ok(c) => c,
+        Err(_) => return HttpResponse::InternalServerError().body("Database connection error"),
+    };
 
     // Delete rule (executions will cascade)
     match diesel::delete(automation_rules::table.filter(automation_rules::id.eq(rule_id)))
@@ -842,7 +854,13 @@ pub async fn toggle_rule(
     }
 
     if !new_status {
+        // The plug may take its time: no database connection is held meanwhile
+        drop(conn);
         release_device(&pool, &registry, rule_id).await;
+        conn = match pool.get() {
+            Ok(c) => c,
+            Err(_) => return HttpResponse::InternalServerError().body("Database connection error"),
+        };
     }
 
     // The app reads the whole rule back (Response<Rule>), not just the new status

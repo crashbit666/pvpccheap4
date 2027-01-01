@@ -3,15 +3,15 @@
 //! Meross devices use MQTT for real-time control and state queries.
 //! This module implements the Meross-specific MQTT protocol.
 
-use super::mqtt::{MqttConfig, MqttConnection, MqttError};
-use super::{DeviceActionResult, DeviceState, ProviderError};
+use super::mqtt::{MqttConfig, MqttConnection, MqttError, MqttMessage};
+use super::{DeviceActionResult, DeviceState, ProviderError, StateEvent, StateEvents};
 use log::{debug, error, info, warn};
 use rand::RngExt;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
-use tokio::sync::Mutex;
+use tokio::sync::mpsc;
 
 /// How long each try waits for the plug to answer. A healthy plug answers in
 /// about a second; the second try gets the usual wait.
@@ -86,7 +86,9 @@ pub struct ToggleState {
 
 /// Meross MQTT client for controlling devices
 pub struct MerossMqttClient {
-    connection: Option<Arc<Mutex<MqttConnection>>>,
+    connection: Option<Arc<MqttConnection>>,
+    /// Where what the devices tell on their own goes
+    events: Option<StateEvents>,
     user_id: String,
     key: String,
     mqtt_domain: String,
@@ -99,6 +101,7 @@ impl MerossMqttClient {
     pub fn new(user_id: String, key: String, mqtt_domain: String) -> Self {
         Self {
             connection: None,
+            events: None,
             user_id,
             key,
             mqtt_domain,
@@ -133,6 +136,12 @@ impl MerossMqttClient {
             key.to_string(),
             mqtt_domain.to_string(),
         ))
+    }
+
+    /// Reports the state changes the devices push, from the next connection on
+    pub fn with_events(mut self, events: Option<StateEvents>) -> Self {
+        self.events = events;
+        self
     }
 
     /// Generate a unique message ID
@@ -177,6 +186,13 @@ impl MerossMqttClient {
     /// Build response topic for client - uses the stored app_id for consistency
     fn build_client_topic(&self) -> String {
         format!("/app/{}-{}/subscribe", self.user_id, self.app_id)
+    }
+
+    /// The topic every app of the account hears: the devices publish their
+    /// changes here whoever asked for them (this server, the Meross app, the
+    /// button on the plug)
+    fn build_user_topic(&self) -> String {
+        format!("/app/{}/subscribe", self.user_id)
     }
 
     /// Generate MQTT password from user_id and key
@@ -227,16 +243,33 @@ impl MerossMqttClient {
             keep_alive_secs: 30,
         };
 
-        let connection = MqttConnection::connect(config).await.map_err(|e| {
-            let msg = e.to_string();
-            // The broker rejects a stale user_id/key: report it as an auth failure
-            // so callers refresh the credentials instead of failing every hour
-            if msg.contains("BadUserNamePassword") || msg.contains("NotAuthorized") {
-                ProviderError::AuthenticationFailed(msg)
-            } else {
-                ProviderError::ConnectionError(msg)
-            }
-        })?;
+        // What the devices push is parsed off the connection's own task
+        let unrequested = self.events.clone().map(|events| {
+            let (tx, mut rx) = mpsc::unbounded_channel::<MqttMessage>();
+            tokio::spawn(async move {
+                while let Some(message) = rx.recv().await {
+                    for event in parse_push(&message.payload) {
+                        if events.send(event).is_err() {
+                            return;
+                        }
+                    }
+                }
+            });
+            tx
+        });
+
+        let connection = MqttConnection::connect(config, unrequested)
+            .await
+            .map_err(|e| {
+                let msg = e.to_string();
+                // The broker rejects a stale user_id/key: report it as an auth failure
+                // so callers refresh the credentials instead of failing every hour
+                if msg.contains("BadUserNamePassword") || msg.contains("NotAuthorized") {
+                    ProviderError::AuthenticationFailed(msg)
+                } else {
+                    ProviderError::ConnectionError(msg)
+                }
+            })?;
 
         // Subscribe to client topic
         connection
@@ -244,8 +277,15 @@ impl MerossMqttClient {
             .await
             .map_err(|e| ProviderError::ConnectionError(e.to_string()))?;
 
+        if self.events.is_some() {
+            connection
+                .subscribe(&self.build_user_topic())
+                .await
+                .map_err(|e| ProviderError::ConnectionError(e.to_string()))?;
+        }
+
         info!("Meross MQTT connected and subscribed to {}", client_topic);
-        self.connection = Some(Arc::new(Mutex::new(connection)));
+        self.connection = Some(Arc::new(connection));
 
         Ok(())
     }
@@ -287,13 +327,23 @@ impl MerossMqttClient {
             ))?;
 
         let topic = Self::build_device_topic(device_uuid);
-        let conn = connection.lock().await;
+        // Not locked: every request is matched by its own message id, so one
+        // plug that is slow to answer does not hold the others back
+        let conn = connection;
 
         // Some plugs (seen on the mss315, hardware 9) now and then let one
         // message go unanswered and answer the next at once: ask again before
         // giving up. Every command says the state it wants, so repeating it is safe.
+        // Reading the state is asked again every few seconds by whoever is
+        // watching, so it gets a single short try: a plug that is off the
+        // network must not hold a screen for the whole retry.
+        let waits: &[u64] = if method == "GET" {
+            &ANSWER_WAIT_SECS[..1]
+        } else {
+            &ANSWER_WAIT_SECS
+        };
         let mut response = None;
-        for (attempt, wait_secs) in ANSWER_WAIT_SECS.iter().enumerate() {
+        for (attempt, wait_secs) in waits.iter().enumerate() {
             let message = self.build_message(namespace, method, payload.clone());
             let json = serde_json::to_vec(&message).map_err(|e| {
                 ProviderError::Unknown(format!("Failed to serialize message: {}", e))
@@ -308,7 +358,7 @@ impl MerossMqttClient {
                     response = Some(answer);
                     break;
                 }
-                Err(MqttError::Timeout) if attempt + 1 < ANSWER_WAIT_SECS.len() => {
+                Err(MqttError::Timeout) if attempt + 1 < waits.len() => {
                     warn!(
                         "Meross device {} did not answer {} in {} s, asking again",
                         device_uuid, namespace, wait_secs
@@ -479,7 +529,7 @@ impl MerossMqttClient {
     /// True while the broker connection is up
     pub async fn is_connected(&self) -> bool {
         match &self.connection {
-            Some(connection) => connection.lock().await.is_connected().await,
+            Some(connection) => connection.is_connected().await,
             None => false,
         }
     }
@@ -487,12 +537,76 @@ impl MerossMqttClient {
     /// Disconnect from MQTT
     pub async fn disconnect(&self) -> Result<(), ProviderError> {
         if let Some(connection) = &self.connection {
-            let conn = connection.lock().await;
-            conn.disconnect()
+            connection
+                .disconnect()
                 .await
                 .map_err(|e| ProviderError::ConnectionError(e.to_string()))?;
         }
         Ok(())
+    }
+}
+
+/// What a device said on its own: a switch that changed, whoever changed it,
+/// or the device joining or leaving the network. Anything else is ignored.
+pub(crate) fn parse_push(payload: &[u8]) -> Vec<StateEvent> {
+    let Ok(message) = serde_json::from_slice::<MerossMessage>(payload) else {
+        return Vec::new();
+    };
+    if message.header.method != "PUSH" {
+        return Vec::new();
+    }
+    // from: /appliance/<uuid>/publish
+    let Some(uuid) = message
+        .header
+        .from
+        .strip_prefix("/appliance/")
+        .and_then(|rest| rest.split('/').next())
+        .filter(|uuid| !uuid.is_empty())
+    else {
+        return Vec::new();
+    };
+    let event = |is_on: Option<bool>, reachable: Option<bool>| StateEvent {
+        provider: "meross",
+        external_id: uuid.to_string(),
+        is_on,
+        reachable,
+    };
+    // One channel comes as an object, several as a list; channel 0 is the
+    // whole device, the same one the commands switch
+    let main_channel = |value: &Value| -> Option<bool> {
+        let entries: Vec<&Value> = match value {
+            Value::Array(list) => list.iter().collect(),
+            other => vec![other],
+        };
+        entries
+            .iter()
+            .find(|e| e.get("channel").and_then(Value::as_i64).unwrap_or(0) == 0)
+            .and_then(|e| e.get("onoff"))
+            .and_then(Value::as_i64)
+            .map(|onoff| onoff == 1)
+    };
+    match message.header.namespace.as_str() {
+        "Appliance.Control.ToggleX" => message
+            .payload
+            .get("togglex")
+            .and_then(main_channel)
+            .map(|on| vec![event(Some(on), Some(true))])
+            .unwrap_or_default(),
+        "Appliance.Control.Toggle" => message
+            .payload
+            .get("toggle")
+            .and_then(main_channel)
+            .map(|on| vec![event(Some(on), Some(true))])
+            .unwrap_or_default(),
+        // status 1 is online; 0, 2 and the rest are not
+        "Appliance.System.Online" => message
+            .payload
+            .get("online")
+            .and_then(|o| o.get("status"))
+            .and_then(Value::as_i64)
+            .map(|status| vec![event(None, Some(status == 1))])
+            .unwrap_or_default(),
+        _ => Vec::new(),
     }
 }
 
@@ -512,6 +626,80 @@ fn parse_power_watts(payload: &Value) -> Option<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn push(namespace: &str, method: &str, payload: Value) -> Vec<u8> {
+        serde_json::to_vec(&serde_json::json!({
+            "header": {
+                "messageId": "0", "method": method, "from": "/appliance/abc123/publish",
+                "namespace": namespace, "timestamp": 1, "timestampMs": 1, "sign": "s",
+                "payloadVersion": 1
+            },
+            "payload": payload
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn test_push_of_a_switch_says_the_new_state() {
+        let list = push(
+            "Appliance.Control.ToggleX",
+            "PUSH",
+            serde_json::json!({"togglex": [{"channel": 0, "onoff": 1, "lmTime": 5}]}),
+        );
+        let events = parse_push(&list);
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].external_id, "abc123");
+        assert_eq!(events[0].is_on, Some(true));
+        assert_eq!(events[0].reachable, Some(true));
+
+        let object = push(
+            "Appliance.Control.ToggleX",
+            "PUSH",
+            serde_json::json!({"togglex": {"channel": 0, "onoff": 0}}),
+        );
+        assert_eq!(parse_push(&object)[0].is_on, Some(false));
+    }
+
+    #[test]
+    fn test_push_of_a_strip_follows_the_main_channel() {
+        let only_a_socket = push(
+            "Appliance.Control.ToggleX",
+            "PUSH",
+            serde_json::json!({"togglex": [{"channel": 2, "onoff": 1}]}),
+        );
+        assert!(parse_push(&only_a_socket).is_empty());
+    }
+
+    #[test]
+    fn test_push_of_going_offline() {
+        let offline = push(
+            "Appliance.System.Online",
+            "PUSH",
+            serde_json::json!({"online": {"status": 2}}),
+        );
+        let events = parse_push(&offline);
+        assert_eq!(events[0].is_on, None);
+        assert_eq!(events[0].reachable, Some(false));
+        let online = push(
+            "Appliance.System.Online",
+            "PUSH",
+            serde_json::json!({"online": {"status": 1}}),
+        );
+        assert_eq!(parse_push(&online)[0].reachable, Some(true));
+    }
+
+    #[test]
+    fn test_answers_and_noise_are_not_pushes() {
+        let ack = push(
+            "Appliance.Control.ToggleX",
+            "SETACK",
+            serde_json::json!({"togglex": {"channel": 0, "onoff": 1}}),
+        );
+        assert!(parse_push(&ack).is_empty());
+        assert!(parse_push(b"not json").is_empty());
+        let other = push("Appliance.System.Report", "PUSH", serde_json::json!({}));
+        assert!(parse_push(&other).is_empty());
+    }
 
     #[test]
     fn test_electricity_ability() {

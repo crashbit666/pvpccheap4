@@ -92,8 +92,13 @@ async fn main() -> std::io::Result<()> {
         log::error!("Could not encrypt stored credentials: {}", e);
     }
 
-    // Provider registry
-    let provider_registry = ProviderRegistry::new();
+    // Provider registry. The providers that hear their devices report what
+    // they say here, and the states are kept fresh apart from the requests.
+    let (state_events, heard) = tokio::sync::mpsc::unbounded_channel();
+    let provider_registry = ProviderRegistry::with_events(Some(state_events));
+    let live_state = services::live_state::LiveState::new(pool.clone(), provider_registry.clone());
+    live_state.start(heard);
+    let live_state = web::Data::from(live_state);
 
     log::info!("Starting PVPC Cheap Backend at http://0.0.0.0:8080");
     log::info!(
@@ -109,6 +114,7 @@ async fn main() -> std::io::Result<()> {
             .wrap(Cors::permissive())
             .app_data(web::Data::new(pool.clone()))
             .app_data(web::Data::new(provider_registry.clone()))
+            .app_data(live_state.clone())
             .app_data(draft_limit.clone())
             .service(health_check)
             .service(health)

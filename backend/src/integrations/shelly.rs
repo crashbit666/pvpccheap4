@@ -266,6 +266,30 @@ fn device_channels(device: &Value) -> Vec<(Channel, String)> {
         .collect()
 }
 
+/// The status of a channel in what the cloud answered for one or more devices
+fn status_in(devices: &[Value], ch: &Channel) -> Result<(bool, Option<f32>), ProviderError> {
+    let is_it = |device: &&Value| {
+        device
+            .get("id")
+            .and_then(Value::as_str)
+            .and_then(parse_device_id)
+            .as_deref()
+            == Some(ch.id.as_str())
+    };
+    let device = devices
+        .iter()
+        .find(is_it)
+        // Asked for one device, the only answer is that device
+        .or_else(|| devices.first().filter(|_| devices.len() == 1))
+        .ok_or_else(|| ProviderError::DeviceNotFound(ch.external_id()))?;
+    if device.get("online").and_then(Value::as_i64) == Some(0) {
+        return Err(ProviderError::ConnectionError(
+            "The device is offline".to_string(),
+        ));
+    }
+    channel_status(device, ch).ok_or_else(|| ProviderError::DeviceNotFound(ch.external_id()))
+}
+
 /// When each key last called the cloud
 fn last_calls() -> &'static Mutex<HashMap<String, Instant>> {
     static LAST: OnceLock<Mutex<HashMap<String, Instant>>> = OnceLock::new();
@@ -404,18 +428,10 @@ impl Api {
 
     /// The status of one channel, read with the v2 API
     async fn channel(&self, ch: &Channel) -> Result<(bool, Option<f32>), ProviderError> {
-        let device = self
+        let devices = self
             .get(std::slice::from_ref(&ch.id), &["status"], None)
-            .await?
-            .into_iter()
-            .next()
-            .ok_or_else(|| ProviderError::DeviceNotFound(ch.external_id()))?;
-        if device.get("online").and_then(Value::as_i64) == Some(0) {
-            return Err(ProviderError::ConnectionError(
-                "The device is offline".to_string(),
-            ));
-        }
-        channel_status(&device, ch).ok_or_else(|| ProviderError::DeviceNotFound(ch.external_id()))
+            .await?;
+        status_in(&devices, ch)
     }
 
     async fn switch(
@@ -539,6 +555,59 @@ impl SmartHomeProvider for ShellyProvider {
             temperature: None,
             power_consumption_watts: watts,
         })
+    }
+
+    /// The cloud allows one call a second, and a call reads ten devices:
+    /// a home is read in one or two calls instead of one per channel
+    async fn get_device_states(
+        &self,
+        credentials: &Value,
+        external_ids: &[String],
+    ) -> Option<Vec<(String, Result<DeviceState, ProviderError>)>> {
+        let api = match Api::new(credentials) {
+            Ok(api) => api,
+            Err(e) => {
+                return Some(
+                    external_ids
+                        .iter()
+                        .map(|id| (id.clone(), Err(e.clone())))
+                        .collect(),
+                );
+            }
+        };
+        let mut states = Vec::with_capacity(external_ids.len());
+        let mut channels = Vec::new();
+        let mut ids: Vec<String> = Vec::new();
+        for external_id in external_ids {
+            match Channel::parse(external_id) {
+                Some(ch) => {
+                    if !ids.contains(&ch.id) {
+                        ids.push(ch.id.clone());
+                    }
+                    channels.push(ch);
+                }
+                None => states.push((
+                    external_id.clone(),
+                    Err(ProviderError::DeviceNotFound(external_id.clone())),
+                )),
+            }
+        }
+        for chunk in ids.chunks(IDS_PER_CALL) {
+            let answer = api.get(chunk, &["status"], None).await;
+            for ch in channels.iter().filter(|ch| chunk.contains(&ch.id)) {
+                let state = match &answer {
+                    Ok(devices) => status_in(devices, ch).map(|(is_on, watts)| DeviceState {
+                        is_on,
+                        brightness: None,
+                        temperature: None,
+                        power_consumption_watts: watts,
+                    }),
+                    Err(e) => Err(e.clone()),
+                };
+                states.push((ch.external_id(), state));
+            }
+        }
+        Some(states)
     }
 
     async fn turn_on(
@@ -721,6 +790,30 @@ mod tests {
         };
         assert_eq!(channel_status(&gen2_plug(), &ch), None);
         assert!(device_channels(&json!({"id": "nothex!", "status": {}})).is_empty());
+    }
+
+    #[test]
+    fn test_status_in_an_answer_for_several_devices() {
+        let answer = vec![
+            json!({"id": "b48a0a1cd978", "online": 1,
+                   "status": {"switch:0": {"output": true, "apower": 12.5}}}),
+            json!({"id": "a0b1c2d3e4f5", "online": 0,
+                   "status": {"switch:0": {"output": false}}}),
+        ];
+        let first = Channel::parse("b48a0a1cd978_0").unwrap();
+        assert_eq!(status_in(&answer, &first).unwrap(), (true, Some(12.5)));
+        // Offline is an error, not "off"
+        let second = Channel::parse("a0b1c2d3e4f5_0").unwrap();
+        assert!(matches!(
+            status_in(&answer, &second),
+            Err(ProviderError::ConnectionError(_))
+        ));
+        // A device the cloud left out is not taken for another one
+        let missing = Channel::parse("ffffffffffff_0").unwrap();
+        assert!(matches!(
+            status_in(&answer, &missing),
+            Err(ProviderError::DeviceNotFound(_))
+        ));
     }
 
     #[tokio::test]

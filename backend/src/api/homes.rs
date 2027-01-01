@@ -367,6 +367,12 @@ mod tests {
             App::new()
                 .app_data(web::Data::new(pool.clone()))
                 .app_data(web::Data::new(ProviderRegistry::new()))
+                .app_data(web::Data::from(
+                    crate::services::live_state::LiveState::new(
+                        pool.clone(),
+                        ProviderRegistry::new(),
+                    ),
+                ))
                 .app_data(web::Data::new(DailyLimit::default()))
                 .configure(crate::api::config),
         )

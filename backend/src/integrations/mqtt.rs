@@ -11,7 +11,7 @@ use rumqttc::{
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::{Mutex, broadcast, oneshot};
+use tokio::sync::{Mutex, broadcast, mpsc, oneshot};
 use tokio::time::timeout;
 use tokio_rustls::rustls::ClientConfig;
 
@@ -103,8 +103,12 @@ pub struct MqttConnection {
 }
 
 impl MqttConnection {
-    /// Create a new MQTT connection
-    pub async fn connect(config: MqttConfig) -> Result<Self, MqttError> {
+    /// Create a new MQTT connection. Messages that answer no request (what the
+    /// devices tell on their own) go to `unrequested`, when given.
+    pub async fn connect(
+        config: MqttConfig,
+        unrequested: Option<mpsc::UnboundedSender<MqttMessage>>,
+    ) -> Result<Self, MqttError> {
         // Build the appropriate URL based on transport configuration
         let mut mqtt_options = if config.use_websocket {
             // Use WebSocket transport (wss:// for TLS, ws:// for plain)
@@ -210,7 +214,14 @@ impl MqttConnection {
         let pending_clone = pending_requests.clone();
         let connected_clone = connected.clone();
         let event_handle = tokio::spawn(async move {
-            Self::run_event_loop(eventloop, pending_clone, connected_clone, Some(conn_tx)).await;
+            Self::run_event_loop(
+                eventloop,
+                pending_clone,
+                connected_clone,
+                Some(conn_tx),
+                unrequested,
+            )
+            .await;
         });
 
         // Wait for connection to be established (with timeout)
@@ -249,6 +260,7 @@ impl MqttConnection {
         pending_requests: Arc<Mutex<Vec<PendingRequest>>>,
         connected: Arc<Mutex<bool>>,
         conn_signal: Option<broadcast::Sender<Result<(), String>>>,
+        unrequested: Option<mpsc::UnboundedSender<MqttMessage>>,
     ) {
         let mut conn_signal = conn_signal;
 
@@ -284,6 +296,9 @@ impl MqttConnection {
                         let req = pending.remove(idx);
                         let msg = MqttMessage { topic, payload };
                         let _ = req.response_tx.send(msg);
+                    } else if let Some(unrequested) = &unrequested {
+                        drop(pending);
+                        let _ = unrequested.send(MqttMessage { topic, payload });
                     } else {
                         debug!(
                             "MQTT message not matched, payload preview: {:.200}",

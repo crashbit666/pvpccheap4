@@ -114,6 +114,10 @@ impl AutomationEngine {
             .optional()
             .unwrap_or(None);
 
+        // The device may take seconds to answer: no database connection is
+        // held while it is asked and told
+        drop(conn);
+
         let (integration_id, external_id, provider_name, credentials_json) = match device_info {
             Some(info) => info,
             None => {
@@ -179,12 +183,18 @@ impl AutomationEngine {
 
         match action_result {
             Ok(result) => {
+                let mut conn = self.pool.get().ok();
+
                 // Update last_triggered_at
                 let now = crate::time::now_naive();
-                diesel::update(automation_rules::table.filter(automation_rules::id.eq(rule.id)))
+                if let Some(conn) = conn.as_mut() {
+                    diesel::update(
+                        automation_rules::table.filter(automation_rules::id.eq(rule.id)),
+                    )
                     .set(automation_rules::last_triggered_at.eq(Some(now)))
-                    .execute(&mut conn)
+                    .execute(conn)
                     .ok();
+                }
 
                 // Keep the cached device state in step with what we just did
                 let is_on =
@@ -197,10 +207,10 @@ impl AutomationEngine {
                             RuleAction::TurnOff => Some(false),
                             RuleAction::Toggle => None,
                         });
-                if let (true, Some(is_on)) = (result.success, is_on) {
+                if let (true, Some(is_on), Some(conn)) = (result.success, is_on, conn.as_mut()) {
                     diesel::update(devices::table.filter(devices::id.eq(rule.device_id)))
                         .set(devices::is_on.eq(is_on))
-                        .execute(&mut conn)
+                        .execute(conn)
                         .ok();
                 }
 
@@ -743,6 +753,7 @@ impl AutomationEngine {
             action: RuleAction::TurnOff,
             reason: "Rule disabled or deleted - turn off".to_string(),
         };
+        drop(conn);
         let current_price = self.get_current_price(&crate::time::now_naive(), rule.home_id);
         let result = self.execute_rule(&rule, &evaluation, current_price).await;
         self.log_execution(&result, &evaluation);
@@ -1133,7 +1144,8 @@ mod tests {
                 .values((
                     devices::integration_id.eq(integration),
                     devices::home_id.eq(home),
-                    devices::external_id.eq("plug"),
+                    // One plug per rule: an integration has each device once
+                    devices::external_id.eq(format!("plug-{}", only_home)),
                     devices::name.eq("Plug"),
                     devices::device_type.eq("switch"),
                 ))

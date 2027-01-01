@@ -197,7 +197,13 @@ pub async fn delete_integration(
         .select(devices::id)
         .load(&mut conn)
         .unwrap_or_default();
+    // The plugs may take their time: no database connection is held meanwhile
+    drop(conn);
     super::rules::release_devices(&pool, &registry, &device_ids).await;
+    let mut conn = match pool.get() {
+        Ok(c) => c,
+        Err(_) => return HttpResponse::InternalServerError().body("Database connection error"),
+    };
 
     // Delete associated devices first
     let _ = diesel::delete(devices::table.filter(devices::integration_id.eq(integration_id)))
