@@ -18,8 +18,8 @@ android {
         applicationId = "com.crashbit.pvpccheap4"
         minSdk = 34
         targetSdk = 37
-        versionCode = 14
-        versionName = "1.9"
+        versionCode = 15
+        versionName = "1.9.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -75,6 +75,20 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    // The languages the app is written in. Android lists them in the system's
+    // "App languages" screen (the locale config is generated from the values-*
+    // folders; the default one is named in res/resources.properties), and the
+    // libraries' texts in any other language stay out of the app.
+    androidResources {
+        generateLocaleConfig = true
+        localeFilters += listOf("en", "ca", "es")
+    }
+    // All three languages travel in every install: whoever picks another app
+    // language gets it at once, without waiting for Google Play to download it
+    bundle {
+        language { enableSplit = false }
     }
 
     flavorDimensions += "environment"

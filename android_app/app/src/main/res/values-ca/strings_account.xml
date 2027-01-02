@@ -163,4 +163,5 @@
     <string name="account_error_too_many">Massa intents. Espera uns minuts i torna-ho a provar.</string>
     <string name="account_ad_privacy">Privadesa dels anuncis</string>
     <string name="account_ad_privacy_text">Canvia el que vas respondre sobre els anuncis personalitzats.</string>
+    <string name="account_language">Idioma</string>
 </resources>

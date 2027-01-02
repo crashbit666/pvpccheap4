@@ -163,4 +163,5 @@
     <string name="account_error_too_many">Too many attempts. Wait a few minutes and try again.</string>
     <string name="account_ad_privacy">Ad privacy</string>
     <string name="account_ad_privacy_text">Change what you answered about personalised ads.</string>
+    <string name="account_language">Language</string>
 </resources>

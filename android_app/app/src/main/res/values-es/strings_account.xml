@@ -163,4 +163,5 @@
     <string name="account_error_too_many">Demasiados intentos. Espera unos minutos y vuelve a probar.</string>
     <string name="account_ad_privacy">Privacidad de los anuncios</string>
     <string name="account_ad_privacy_text">Cambia lo que respondiste sobre los anuncios personalizados.</string>
+    <string name="account_language">Idioma</string>
 </resources>

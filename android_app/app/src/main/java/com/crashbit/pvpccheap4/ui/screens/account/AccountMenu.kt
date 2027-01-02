@@ -1,6 +1,9 @@
 package com.crashbit.pvpccheap4.ui.screens.account
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import com.crashbit.pvpccheap4.ads.AdsViewModel
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -34,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -168,6 +172,23 @@ fun AccountMenuScreen(
                 MenuRow(AccountSection.HELP, stringResource(R.string.help_subtitle), onOpen)
                 HorizontalDivider()
                 MenuRow(AccountSection.LEGAL, null, onOpen)
+                HorizontalDivider()
+                // The system's own screen: the app follows the phone's language
+                // unless the user picks another one for it there
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.account_language)) },
+                    supportingContent = {
+                        val locale = LocalConfiguration.current.locales[0]
+                        Text(locale.getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) })
+                    },
+                    leadingContent = { Icon(painterResource(R.drawable.ic_language), contentDescription = null) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.clickable {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                        )
+                    }
+                )
                 HorizontalDivider()
                 // Where the law asks for it: change the answer given about ads
                 if (adPrivacyOptions) {
