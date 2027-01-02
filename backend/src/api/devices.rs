@@ -31,8 +31,9 @@ pub struct DeviceResponse {
     pub power_watts: Option<i32>,
     /// The plug reports its power, so the savings use what it measures
     pub measures_power: bool,
-    /// Whether the plug answered just now: false when it (or its cloud) did
-    /// not, and `is_on` is then the last known state. Absent when not asked.
+    /// Whether the plug answered the last time it was asked: false when it (or
+    /// its cloud) did not, and `is_on` is then the last known state. Absent
+    /// while nobody has asked yet.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reachable: Option<bool>,
 }
@@ -142,11 +143,9 @@ pub async fn list_devices(
             is_on: device.is_on,
             power_watts: device.power_watts,
             measures_power: device.measures_power == Some(true),
-            reachable: if query.refresh {
-                live.reachable(device.id)
-            } else {
-                None
-            },
+            // Known from the last time it was asked, whoever asked: the app
+            // must not lose the "does not answer" note between two refreshes
+            reachable: live.reachable(device.id),
         })
         .collect();
 
